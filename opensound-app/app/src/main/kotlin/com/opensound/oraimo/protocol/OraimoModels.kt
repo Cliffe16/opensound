@@ -160,7 +160,7 @@ data class EffectiveFeatures(
 
 data class DeviceState(
     val phase: ConnectionPhase = ConnectionPhase.DISCONNECTED,
-    val statusMessage: String = "Choose your earbuds to get started",
+    val statusMessage: String = "Select a device",
     val connectedDeviceName: String = "",
     val connectedAddress: String = "",
     val profile: OraimoDeviceProfile = OraimoDeviceCatalog.genericJieliProfile,

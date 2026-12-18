@@ -3,11 +3,9 @@ package com.opensound.oraimo.ui.screens
 import androidx.activity.compose.BackHandler
 import androidx.compose.animation.AnimatedContent
 import androidx.compose.animation.AnimatedVisibility
-import androidx.compose.animation.animateColorAsState
 import androidx.compose.animation.core.FastOutSlowInEasing
 import androidx.compose.animation.core.RepeatMode
 import androidx.compose.animation.core.animateFloat
-import androidx.compose.animation.core.animateFloatAsState
 import androidx.compose.animation.core.infiniteRepeatable
 import androidx.compose.animation.core.rememberInfiniteTransition
 import androidx.compose.animation.core.tween
@@ -16,11 +14,8 @@ import androidx.compose.animation.fadeOut
 import androidx.compose.animation.slideInHorizontally
 import androidx.compose.animation.slideOutHorizontally
 import androidx.compose.animation.togetherWith
-import androidx.compose.foundation.BorderStroke
 import androidx.compose.foundation.background
 import androidx.compose.foundation.clickable
-import androidx.compose.foundation.interaction.MutableInteractionSource
-import androidx.compose.foundation.interaction.collectIsPressedAsState
 import androidx.compose.foundation.layout.*
 import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.shape.CircleShape
@@ -36,17 +31,13 @@ import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.draw.scale
-import androidx.compose.ui.graphics.Brush
 import androidx.compose.ui.graphics.Color
-import androidx.compose.ui.graphics.graphicsLayer
-import androidx.compose.ui.graphics.vector.ImageVector
 import androidx.compose.ui.hapticfeedback.HapticFeedbackType
 import androidx.compose.ui.platform.LocalHapticFeedback
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
-import androidx.compose.ui.unit.sp
 import com.opensound.oraimo.bluetooth.FinderChannel
 import com.opensound.oraimo.protocol.*
 import com.opensound.oraimo.ui.components.BatteryLevelBar
@@ -54,21 +45,14 @@ import com.opensound.oraimo.ui.components.ChargingCaseIcon
 import com.opensound.oraimo.ui.components.DeviceProductArtwork
 import com.opensound.oraimo.ui.components.EarbudSideIcon
 import com.opensound.oraimo.ui.components.MiniEqSparkline
-import com.opensound.oraimo.ui.theme.*
+import com.opensound.oraimo.ui.theme.AppTheme
 
-private enum class DashboardSubPage {
+private enum class DashboardRoute {
     HOME,
     EQUALIZER,
+    SETTINGS,
     TOUCH_CONTROLS
 }
-
-private data class QuickToggleItem(
-    val icon: ImageVector,
-    val title: String,
-    val subtitle: String,
-    val checked: Boolean,
-    val onToggle: (Boolean) -> Unit
-)
 
 @OptIn(ExperimentalMaterial3Api::class)
 @Composable
@@ -100,72 +84,73 @@ fun DashboardScreen(
     onStartFinderChime: (FinderChannel) -> Unit,
     onStopFinderChime: () -> Unit
 ) {
-    var subPage by remember { mutableStateOf(DashboardSubPage.HOME) }
+    var route by remember { mutableStateOf(DashboardRoute.HOME) }
     var showDualDeviceSheet by remember { mutableStateOf(false) }
     var showFindSheet by remember { mutableStateOf(false) }
     var showRenameDialog by remember { mutableStateOf(false) }
-    var showOverflowMenu by remember { mutableStateOf(false) }
 
     val haptics = LocalHapticFeedback.current
 
-    BackHandler(enabled = subPage != DashboardSubPage.HOME) {
-        subPage = DashboardSubPage.HOME
+    BackHandler(enabled = route != DashboardRoute.HOME) {
+        route = when (route) {
+            DashboardRoute.TOUCH_CONTROLS -> DashboardRoute.SETTINGS
+            else -> DashboardRoute.HOME
+        }
     }
 
     AnimatedContent(
-        targetState = subPage,
+        targetState = route,
         transitionSpec = {
-            if (targetState != DashboardSubPage.HOME) {
-                (slideInHorizontally(tween(240, easing = FastOutSlowInEasing)) { it / 4 } + fadeIn(tween(200)))
-                    .togetherWith(slideOutHorizontally(tween(220)) { -it / 6 } + fadeOut(tween(160)))
+            val forward = targetState.ordinal > initialState.ordinal
+            if (forward) {
+                (slideInHorizontally(tween(220, easing = FastOutSlowInEasing)) { it / 5 } + fadeIn(tween(180)))
+                    .togetherWith(slideOutHorizontally(tween(200)) { -it / 6 } + fadeOut(tween(140)))
             } else {
-                (slideInHorizontally(tween(240, easing = FastOutSlowInEasing)) { -it / 5 } + fadeIn(tween(200)))
-                    .togetherWith(slideOutHorizontally(tween(220)) { it / 4 } + fadeOut(tween(160)))
+                (slideInHorizontally(tween(220, easing = FastOutSlowInEasing)) { -it / 6 } + fadeIn(tween(180)))
+                    .togetherWith(slideOutHorizontally(tween(200)) { it / 5 } + fadeOut(tween(140)))
             }
         },
-        label = "dashboard_nav"
-    ) { page ->
-        when (page) {
-            DashboardSubPage.EQUALIZER -> {
+        label = "dashboard_route"
+    ) { activeRoute ->
+        when (activeRoute) {
+            DashboardRoute.HOME -> {
+                MinimalDeviceHome(
+                    state = state,
+                    onBack = onDisconnect,
+                    onOpenSettings = { route = DashboardRoute.SETTINGS },
+                    onOpenEqualizer = { route = DashboardRoute.EQUALIZER },
+                    onConnectAudio = onConnectAudio,
+                    onSetNoiseMode = {
+                        haptics.performHapticFeedback(HapticFeedbackType.TextHandleMove)
+                        onSetNoiseMode(it)
+                    }
+                )
+            }
+            DashboardRoute.EQUALIZER -> {
                 EqualizerScreen(
                     state = state,
                     customPresets = customPresets,
-                    onBack = { subPage = DashboardSubPage.HOME },
+                    onBack = { route = DashboardRoute.HOME },
                     onApplyPreset = onApplyEqPreset,
                     onApplyCustomBands = onApplyCustomEqBands,
                     onSaveCustomPreset = onSaveCustomPreset,
                     onDeleteCustomPreset = onDeleteCustomPreset
                 )
             }
-            DashboardSubPage.TOUCH_CONTROLS -> {
-                TouchControlsScreen(
-                    state = state,
-                    onBack = { subPage = DashboardSubPage.HOME },
-                    onUpdateGesture = onUpdateGesture,
-                    onApplyQuickPreset = onApplyQuickPreset
-                )
-            }
-            DashboardSubPage.HOME -> {
-                DashboardHomeContent(
+            DashboardRoute.SETTINGS -> {
+                DeviceSettingsScreen(
                     state = state,
                     isFinderRinging = isFinderRinging,
-                    showOverflowMenu = showOverflowMenu,
-                    onShowOverflowMenu = { showOverflowMenu = it },
-                    onShowRenameDialog = { showRenameDialog = true },
-                    onDisconnect = onDisconnect,
-                    onRefresh = onRefresh,
-                    onConnectAudio = onConnectAudio,
-                    onSetNoiseMode = {
-                        haptics.performHapticFeedback(HapticFeedbackType.TextHandleMove)
-                        onSetNoiseMode(it)
-                    },
-                    onOpenEqualizer = { subPage = DashboardSubPage.EQUALIZER },
-                    onOpenTouchControls = { subPage = DashboardSubPage.TOUCH_CONTROLS },
+                    onBack = { route = DashboardRoute.HOME },
+                    onOpenTouchControls = { route = DashboardRoute.TOUCH_CONTROLS },
                     onOpenDualDevice = {
                         if (state.features.dualDeviceList) onRefreshDualDevices()
                         showDualDeviceSheet = true
                     },
                     onOpenFindEarbuds = { showFindSheet = true },
+                    onOpenRename = { showRenameDialog = true },
+                    onRefresh = onRefresh,
+                    onSwitchDevice = onDisconnect,
                     onSetGameMode = {
                         haptics.performHapticFeedback(HapticFeedbackType.TextHandleMove)
                         onSetGameMode(it)
@@ -182,6 +167,14 @@ fun DashboardScreen(
                         haptics.performHapticFeedback(HapticFeedbackType.TextHandleMove)
                         onSetInEarDetection(it)
                     }
+                )
+            }
+            DashboardRoute.TOUCH_CONTROLS -> {
+                TouchControlsScreen(
+                    state = state,
+                    onBack = { route = DashboardRoute.SETTINGS },
+                    onUpdateGesture = onUpdateGesture,
+                    onApplyQuickPreset = onApplyQuickPreset
                 )
             }
         }
@@ -227,24 +220,19 @@ fun DashboardScreen(
     }
 
     if (showRenameDialog) {
+        val colors = AppTheme.colors
         val displayTitle = state.advDeviceName.ifBlank { state.connectedDeviceName }.ifBlank { state.profile.modelName }
         var newName by remember { mutableStateOf(displayTitle) }
         AlertDialog(
             onDismissRequest = { showRenameDialog = false },
-            containerColor = SurfaceCard,
-            title = { Text("Rename device", color = InkPrimary) },
+            containerColor = colors.surface,
+            title = { Text("Rename", color = colors.inkPrimary) },
             text = {
                 OutlinedTextField(
                     value = newName,
                     onValueChange = { newName = it.take(28) },
                     label = { Text("Device name") },
-                    singleLine = true,
-                    colors = OutlinedTextFieldDefaults.colors(
-                        focusedBorderColor = OraimoLime,
-                        unfocusedBorderColor = HairlineBorder,
-                        focusedTextColor = InkPrimary,
-                        unfocusedTextColor = InkPrimary
-                    )
+                    singleLine = true
                 )
             },
             confirmButton = {
@@ -253,40 +241,32 @@ fun DashboardScreen(
                         if (newName.isNotBlank()) onSetDeviceName(newName)
                         showRenameDialog = false
                     },
-                    colors = ButtonDefaults.buttonColors(containerColor = OraimoLime, contentColor = OnLimeInk)
+                    colors = ButtonDefaults.buttonColors(containerColor = colors.accent, contentColor = colors.onAccent)
                 ) {
-                    Text("Save", fontWeight = FontWeight.SemiBold)
+                    Text("Save", fontWeight = FontWeight.Medium)
                 }
             },
             dismissButton = {
                 TextButton(onClick = { showRenameDialog = false }) {
-                    Text("Cancel", color = InkSecondary)
+                    Text("Cancel", color = colors.inkSecondary)
                 }
             }
         )
     }
 }
 
+// ── Minimal Device Home (Mandatory Controls Only) ────────────────
+
 @Composable
-private fun DashboardHomeContent(
+private fun MinimalDeviceHome(
     state: DeviceState,
-    isFinderRinging: Boolean,
-    showOverflowMenu: Boolean,
-    onShowOverflowMenu: (Boolean) -> Unit,
-    onShowRenameDialog: () -> Unit,
-    onDisconnect: () -> Unit,
-    onRefresh: () -> Unit,
-    onConnectAudio: () -> Unit,
-    onSetNoiseMode: (NoiseControlMode) -> Unit,
+    onBack: () -> Unit,
+    onOpenSettings: () -> Unit,
     onOpenEqualizer: () -> Unit,
-    onOpenTouchControls: () -> Unit,
-    onOpenDualDevice: () -> Unit,
-    onOpenFindEarbuds: () -> Unit,
-    onSetGameMode: (Boolean) -> Unit,
-    onSetSpatialAudio: (Boolean) -> Unit,
-    onSetAdaptiveVolume: (Boolean) -> Unit,
-    onSetInEarDetection: (Boolean) -> Unit
+    onConnectAudio: () -> Unit,
+    onSetNoiseMode: (NoiseControlMode) -> Unit
 ) {
+    val colors = AppTheme.colors
     val features = state.features
     val displayTitle = state.advDeviceName.ifBlank { state.connectedDeviceName }.ifBlank { state.profile.modelName }
     val builtIns = remember(state.profile) { OraimoDeviceCatalog.builtInEqPresets(state.profile) }
@@ -296,116 +276,40 @@ private fun DashboardHomeContent(
     val activeEqBands = remember(state.eqState.bands, state.profile.activeEqBandCount) {
         state.eqState.bands.take(state.profile.activeEqBandCount)
     }
-    val touchSummary = remember(state.keyGestures) {
-        val dbl = state.keyGestures.firstOrNull {
-            it.action == TapAction.DOUBLE_TAP && it.function != KeyFunction.NONE
-        }
-        if (dbl != null) "Double tap: ${dbl.function.label}" else "Customize left and right taps"
-    }
-
-    val quickToggles = buildList {
-        if (features.gameMode) {
-            add(QuickToggleItem(Icons.Rounded.SportsEsports, "Game mode", "Low latency", state.gameMode, onSetGameMode))
-        }
-        if (features.spatialAudio) {
-            add(QuickToggleItem(Icons.Rounded.SurroundSound, "Spatial audio", "Wide soundstage", state.spatialAudio, onSetSpatialAudio))
-        }
-        if (features.adaptiveVolume) {
-            add(QuickToggleItem(Icons.Rounded.Tune, "Adaptive volume", "Auto loudness", state.adaptiveVolume, onSetAdaptiveVolume))
-        }
-        if (features.inEarDetection) {
-            add(QuickToggleItem(Icons.Rounded.Hearing, "In-ear detect", "Auto pause", state.inEarDetection, onSetInEarDetection))
-        }
-    }
 
     Scaffold(
-        containerColor = CanvasDark,
+        containerColor = colors.canvas,
         topBar = {
             Row(
                 modifier = Modifier
                     .fillMaxWidth()
                     .statusBarsPadding()
-                    .padding(horizontal = 12.dp, vertical = 10.dp),
+                    .padding(horizontal = 8.dp, vertical = 8.dp),
                 verticalAlignment = Alignment.CenterVertically
             ) {
-                IconButton(onClick = onDisconnect, modifier = Modifier.size(48.dp)) {
+                IconButton(onClick = onBack, modifier = Modifier.size(48.dp)) {
                     Icon(
                         imageVector = Icons.AutoMirrored.Rounded.ArrowBack,
-                        contentDescription = "All devices",
-                        tint = InkPrimary
+                        contentDescription = "Devices",
+                        tint = colors.inkPrimary
                     )
                 }
-                Column(
+                Text(
+                    text = displayTitle,
+                    style = MaterialTheme.typography.titleLarge,
+                    color = colors.inkPrimary,
+                    maxLines = 1,
+                    overflow = TextOverflow.Ellipsis,
                     modifier = Modifier
                         .weight(1f)
                         .padding(horizontal = 4.dp)
-                ) {
-                    Row(verticalAlignment = Alignment.CenterVertically) {
-                        Text(
-                            text = displayTitle,
-                            style = MaterialTheme.typography.titleLarge,
-                            color = InkPrimary,
-                            maxLines = 1,
-                            overflow = TextOverflow.Ellipsis,
-                            modifier = Modifier.weight(1f, fill = false)
-                        )
-                        if (features.renameDevice) {
-                            IconButton(
-                                onClick = onShowRenameDialog,
-                                modifier = Modifier.size(34.dp)
-                            ) {
-                                Icon(
-                                    imageVector = Icons.Rounded.Edit,
-                                    contentDescription = "Rename device",
-                                    tint = InkSecondary,
-                                    modifier = Modifier.size(16.dp)
-                                )
-                            }
-                        }
-                    }
-                    Text(
-                        text = if (state.isAudioConnected) "Connected" else "Controls ready",
-                        style = MaterialTheme.typography.bodySmall,
-                        color = if (state.isAudioConnected) OraimoLime else StatusAmber
+                )
+                IconButton(onClick = onOpenSettings, modifier = Modifier.size(48.dp)) {
+                    Icon(
+                        imageVector = Icons.Rounded.Settings,
+                        contentDescription = "Settings",
+                        tint = colors.inkPrimary
                     )
-                }
-                Box {
-                    IconButton(
-                        onClick = { onShowOverflowMenu(true) },
-                        modifier = Modifier.size(48.dp)
-                    ) {
-                        Icon(
-                            imageVector = Icons.Rounded.MoreVert,
-                            contentDescription = "More options",
-                            tint = InkPrimary
-                        )
-                    }
-                    DropdownMenu(
-                        expanded = showOverflowMenu,
-                        onDismissRequest = { onShowOverflowMenu(false) },
-                        containerColor = SurfaceElevated
-                    ) {
-                        DropdownMenuItem(
-                            text = { Text("Refresh status", color = InkPrimary) },
-                            leadingIcon = {
-                                Icon(Icons.Rounded.Refresh, contentDescription = null, tint = InkSecondary)
-                            },
-                            onClick = {
-                                onShowOverflowMenu(false)
-                                onRefresh()
-                            }
-                        )
-                        DropdownMenuItem(
-                            text = { Text("Switch device", color = InkPrimary) },
-                            leadingIcon = {
-                                Icon(Icons.Rounded.SwapHoriz, contentDescription = null, tint = InkSecondary)
-                            },
-                            onClick = {
-                                onShowOverflowMenu(false)
-                                onDisconnect()
-                            }
-                        )
-                    }
                 }
             }
         }
@@ -416,723 +320,496 @@ private fun DashboardHomeContent(
                 .padding(padding)
                 .verticalScroll(rememberScrollState())
                 .padding(horizontal = 20.dp),
-            verticalArrangement = Arrangement.spacedBy(18.dp)
+            horizontalAlignment = Alignment.CenterHorizontally,
+            verticalArrangement = Arrangement.spacedBy(20.dp)
         ) {
             AnimatedVisibility(visible = !state.isAudioConnected) {
-                AudioRoutingBanner(onConnectAudio = onConnectAudio)
-            }
-
-            HeroShowcaseSection(state = state)
-
-            if (features.anc) {
-                NoiseControlSection(
-                    currentMode = state.noiseMode,
-                    onSelectMode = onSetNoiseMode
-                )
-            }
-
-            // Primary Sound & Controls card with live EQ sparkline
-            Column(verticalArrangement = Arrangement.spacedBy(10.dp)) {
-                Text(
-                    text = "Sound & controls",
-                    style = MaterialTheme.typography.titleSmall,
-                    color = InkSecondary,
-                    modifier = Modifier.padding(start = 4.dp)
-                )
                 Surface(
-                    shape = RoundedCornerShape(22.dp),
-                    color = SurfaceCard,
-                    border = BorderStroke(1.dp, HairlineBorder),
-                    modifier = Modifier.fillMaxWidth()
-                ) {
-                    Column(modifier = Modifier.fillMaxWidth()) {
-                        NavigationFeatureRow(
-                            icon = Icons.Rounded.GraphicEq,
-                            title = "Equalizer",
-                            subtitle = activeEqLabel,
-                            accentSubtitle = true,
-                            trailingContent = {
-                                MiniEqSparkline(bands = activeEqBands)
-                            },
-                            onClick = onOpenEqualizer
-                        )
-                        if (features.touchControls) {
-                            RowDivider()
-                            NavigationFeatureRow(
-                                icon = Icons.Rounded.TouchApp,
-                                title = "Touch controls",
-                                subtitle = touchSummary,
-                                onClick = onOpenTouchControls
-                            )
-                        }
-                    }
-                }
-            }
-
-            // Tactile Quick Modes grid (only shown for physically supported toggles)
-            if (quickToggles.isNotEmpty()) {
-                Column(verticalArrangement = Arrangement.spacedBy(10.dp)) {
-                    Text(
-                        text = "Listening modes",
-                        style = MaterialTheme.typography.titleSmall,
-                        color = InkSecondary,
-                        modifier = Modifier.padding(start = 4.dp)
-                    )
-                    if (quickToggles.size == 1) {
-                        val item = quickToggles.first()
-                        Surface(
-                            shape = RoundedCornerShape(22.dp),
-                            color = SurfaceCard,
-                            border = BorderStroke(1.dp, HairlineBorder),
-                            modifier = Modifier.fillMaxWidth()
-                        ) {
-                            ToggleFeatureRow(
-                                icon = item.icon,
-                                title = item.title,
-                                subtitle = "Lower audio delay for games and video",
-                                checked = item.checked,
-                                onCheckedChange = item.onToggle
-                            )
-                        }
-                    } else {
-                        quickToggles.chunked(2).forEach { rowItems ->
-                            if (rowItems.size == 2) {
-                                Row(
-                                    modifier = Modifier.fillMaxWidth(),
-                                    horizontalArrangement = Arrangement.spacedBy(10.dp)
-                                ) {
-                                    rowItems.forEach { item ->
-                                        QuickModeTile(
-                                            item = item,
-                                            modifier = Modifier.weight(1f)
-                                        )
-                                    }
-                                }
-                            } else {
-                                val item = rowItems.first()
-                                Surface(
-                                    shape = RoundedCornerShape(20.dp),
-                                    color = if (item.checked) OraimoLimeSoft else SurfaceCard,
-                                    border = BorderStroke(
-                                        1.dp,
-                                        if (item.checked) OraimoLime.copy(alpha = 0.55f) else HairlineBorder
-                                    ),
-                                    modifier = Modifier.fillMaxWidth()
-                                ) {
-                                    ToggleFeatureRow(
-                                        icon = item.icon,
-                                        title = item.title,
-                                        subtitle = item.subtitle,
-                                        checked = item.checked,
-                                        onCheckedChange = item.onToggle
-                                    )
-                                }
-                            }
-                        }
-                    }
-                }
-            }
-
-            // Device Utilities (Dual-Device & Find My Earbuds — strictly model-gated)
-            if (features.dualDevice || features.findEarbuds) {
-                Column(verticalArrangement = Arrangement.spacedBy(10.dp)) {
-                    Text(
-                        text = "Device",
-                        style = MaterialTheme.typography.titleSmall,
-                        color = InkSecondary,
-                        modifier = Modifier.padding(start = 4.dp)
-                    )
-                    Surface(
-                        shape = RoundedCornerShape(22.dp),
-                        color = SurfaceCard,
-                        border = BorderStroke(1.dp, HairlineBorder),
-                        modifier = Modifier.fillMaxWidth()
-                    ) {
-                        Column(modifier = Modifier.fillMaxWidth()) {
-                            if (features.dualDevice) {
-                                NavigationFeatureRow(
-                                    icon = Icons.Rounded.Devices,
-                                    title = "Dual-device connection",
-                                    subtitle = if (state.dualDeviceEnabled) "On for phone and laptop" else "Off",
-                                    accentSubtitle = state.dualDeviceEnabled,
-                                    onClick = onOpenDualDevice
-                                )
-                            }
-                            if (features.dualDevice && features.findEarbuds) {
-                                RowDivider()
-                            }
-                            if (features.findEarbuds) {
-                                NavigationFeatureRow(
-                                    icon = Icons.AutoMirrored.Rounded.VolumeUp,
-                                    title = "Find my earbuds",
-                                    subtitle = if (isFinderRinging) "Playing chime…" else "Play a loud chime to locate them",
-                                    accentSubtitle = isFinderRinging,
-                                    onClick = onOpenFindEarbuds
-                                )
-                            }
-                        }
-                    }
-                }
-            }
-
-            Spacer(modifier = Modifier.height(24.dp))
-        }
-    }
-}
-
-@Composable
-private fun QuickModeTile(
-    item: QuickToggleItem,
-    modifier: Modifier = Modifier
-) {
-    val interactionSource = remember { MutableInteractionSource() }
-    val pressed by interactionSource.collectIsPressedAsState()
-    val scale by animateFloatAsState(
-        targetValue = if (pressed) 0.96f else 1f,
-        animationSpec = tween(130),
-        label = "tile_scale"
-    )
-    val bgColor by animateColorAsState(
-        targetValue = if (item.checked) OraimoLimeSoft else SurfaceCard,
-        animationSpec = tween(180),
-        label = "tile_bg"
-    )
-    val borderColor by animateColorAsState(
-        targetValue = if (item.checked) OraimoLime.copy(alpha = 0.55f) else HairlineBorder,
-        animationSpec = tween(180),
-        label = "tile_border"
-    )
-
-    Surface(
-        modifier = modifier
-            .graphicsLayer(scaleX = scale, scaleY = scale)
-            .clip(RoundedCornerShape(20.dp))
-            .clickable(interactionSource = interactionSource, indication = null) {
-                item.onToggle(!item.checked)
-            },
-        shape = RoundedCornerShape(20.dp),
-        color = bgColor,
-        border = BorderStroke(1.dp, borderColor)
-    ) {
-        Column(
-            modifier = Modifier
-                .fillMaxWidth()
-                .padding(16.dp),
-            verticalArrangement = Arrangement.spacedBy(12.dp)
-        ) {
-            Row(
-                modifier = Modifier.fillMaxWidth(),
-                horizontalArrangement = Arrangement.SpaceBetween,
-                verticalAlignment = Alignment.CenterVertically
-            ) {
-                Box(
-                    modifier = Modifier
-                        .size(38.dp)
-                        .clip(RoundedCornerShape(12.dp))
-                        .background(if (item.checked) OraimoLime else SurfaceElevated),
-                    contentAlignment = Alignment.Center
-                ) {
-                    Icon(
-                        imageVector = item.icon,
-                        contentDescription = null,
-                        tint = if (item.checked) OnLimeInk else InkSecondary,
-                        modifier = Modifier.size(20.dp)
-                    )
-                }
-                Text(
-                    text = if (item.checked) "On" else "Off",
-                    style = MaterialTheme.typography.labelMedium,
-                    fontWeight = FontWeight.SemiBold,
-                    color = if (item.checked) OraimoLime else InkMuted
-                )
-            }
-            Column(verticalArrangement = Arrangement.spacedBy(2.dp)) {
-                Text(
-                    text = item.title,
-                    style = MaterialTheme.typography.titleSmall,
-                    fontWeight = FontWeight.SemiBold,
-                    color = InkPrimary,
-                    maxLines = 1,
-                    overflow = TextOverflow.Ellipsis
-                )
-                Text(
-                    text = item.subtitle,
-                    style = MaterialTheme.typography.bodySmall,
-                    color = InkSecondary,
-                    maxLines = 1,
-                    overflow = TextOverflow.Ellipsis
-                )
-            }
-        }
-    }
-}
-
-// ── Hero Showcase & Battery Row ──────────────────────────────────
-
-@Composable
-private fun HeroShowcaseSection(state: DeviceState) {
-    val targetGlow = when {
-        !state.isAudioConnected -> StatusAmber.copy(alpha = 0.14f)
-        state.spatialAudio || state.noiseMode == NoiseControlMode.ANC -> StatusInfo.copy(alpha = 0.15f)
-        else -> OraimoLime.copy(alpha = 0.13f)
-    }
-    val glowColor by animateColorAsState(
-        targetValue = targetGlow,
-        animationSpec = tween(420),
-        label = "hero_glow"
-    )
-
-    Column(
-        modifier = Modifier.fillMaxWidth(),
-        horizontalAlignment = Alignment.CenterHorizontally
-    ) {
-        Box(
-            modifier = Modifier
-                .fillMaxWidth()
-                .height(220.dp),
-            contentAlignment = Alignment.Center
-        ) {
-            Box(
-                modifier = Modifier
-                    .size(230.dp)
-                    .background(
-                        Brush.radialGradient(
-                            colors = listOf(glowColor, Color.Transparent)
-                        )
-                    )
-            )
-            DeviceProductArtwork(
-                visualType = state.profile.visualType,
-                contentDescription = state.profile.modelName,
-                modifier = Modifier.size(214.dp),
-                cornerRadius = 28.dp,
-                blendColor = CanvasDark
-            )
-        }
-
-        Spacer(modifier = Modifier.height(10.dp))
-
-        val battery = state.battery
-        if (state.profile.isSingleUnit) {
-            if (battery.hasSingle) {
-                Surface(
-                    shape = RoundedCornerShape(18.dp),
-                    color = SurfaceCard,
-                    border = BorderStroke(1.dp, HairlineBorder),
+                    shape = RoundedCornerShape(14.dp),
+                    color = colors.warningSoft,
                     modifier = Modifier.fillMaxWidth()
                 ) {
                     Row(
                         modifier = Modifier
                             .fillMaxWidth()
-                            .padding(horizontal = 18.dp, vertical = 14.dp),
+                            .padding(start = 14.dp, end = 6.dp, top = 4.dp, bottom = 4.dp),
                         verticalAlignment = Alignment.CenterVertically,
-                        horizontalArrangement = Arrangement.spacedBy(14.dp)
+                        horizontalArrangement = Arrangement.SpaceBetween
                     ) {
-                        Icon(
-                            imageVector = Icons.Rounded.BatteryChargingFull,
-                            contentDescription = null,
-                            tint = OraimoLime
+                        Text(
+                            text = "Audio not connected",
+                            style = MaterialTheme.typography.bodyMedium,
+                            color = colors.warning
                         )
-                        Column(modifier = Modifier.weight(1f)) {
-                            Text("Battery", style = MaterialTheme.typography.bodySmall, color = InkSecondary)
-                            Spacer(modifier = Modifier.height(6.dp))
-                            BatteryLevelBar(
-                                percent = battery.singlePercent,
-                                modifier = Modifier
-                                    .fillMaxWidth()
-                                    .height(5.dp)
-                            )
+                        TextButton(onClick = onConnectAudio) {
+                            Text("Connect", color = colors.warning, fontWeight = FontWeight.SemiBold)
                         }
-                        Text(
-                            text = "${battery.singlePercent}%",
-                            style = MaterialTheme.typography.titleLarge.copy(fontFeatureSettings = "tnum"),
-                            color = InkPrimary
-                        )
                     }
                 }
             }
-        } else {
-            val anyReported = battery.hasLeft || battery.hasRight || battery.hasCase
-            if (!anyReported) {
-                Surface(
-                    shape = RoundedCornerShape(16.dp),
-                    color = SurfaceCard,
-                    border = BorderStroke(1.dp, HairlineBorder)
-                ) {
-                    Row(
-                        modifier = Modifier.padding(horizontal = 16.dp, vertical = 10.dp),
-                        verticalAlignment = Alignment.CenterVertically,
-                        horizontalArrangement = Arrangement.spacedBy(10.dp)
-                    ) {
-                        CircularProgressIndicator(
-                            modifier = Modifier.size(14.dp),
-                            strokeWidth = 2.dp,
-                            color = OraimoLime
-                        )
-                        Text(
-                            text = "Checking battery level…",
-                            style = MaterialTheme.typography.bodySmall,
-                            color = InkSecondary
-                        )
-                    }
-                }
-            } else {
-                Row(
-                    modifier = Modifier.fillMaxWidth(),
-                    horizontalArrangement = Arrangement.spacedBy(10.dp)
-                ) {
-                    val isOpenEar = state.profile.formFactor == DeviceFormFactor.OPEN_EAR
-                    if (battery.hasLeft) {
-                        BatteryUnitPill(
-                            label = "Left",
-                            percent = battery.leftPercent,
-                            charging = battery.leftCharging,
-                            icon = {
-                                EarbudSideIcon(
-                                    isLeft = true,
-                                    tint = InkPrimary,
-                                    isOpenEar = isOpenEar,
-                                    modifier = Modifier.size(20.dp)
-                                )
-                            },
-                            modifier = Modifier.weight(1f)
-                        )
-                    }
-                    if (battery.hasRight) {
-                        BatteryUnitPill(
-                            label = "Right",
-                            percent = battery.rightPercent,
-                            charging = battery.rightCharging,
-                            icon = {
-                                EarbudSideIcon(
-                                    isLeft = false,
-                                    tint = InkPrimary,
-                                    isOpenEar = isOpenEar,
-                                    modifier = Modifier.size(20.dp)
-                                )
-                            },
-                            modifier = Modifier.weight(1f)
-                        )
-                    }
-                    if (battery.hasCase) {
-                        BatteryUnitPill(
-                            label = "Case",
-                            percent = battery.casePercent,
-                            charging = battery.caseCharging,
-                            icon = { ChargingCaseIcon(tint = InkPrimary, modifier = Modifier.size(20.dp)) },
-                            modifier = Modifier.weight(1f)
-                        )
-                    }
-                }
-            }
-        }
-    }
-}
 
-@Composable
-private fun BatteryUnitPill(
-    label: String,
-    percent: Int,
-    charging: Boolean,
-    icon: @Composable () -> Unit,
-    modifier: Modifier = Modifier
-) {
-    Surface(
-        modifier = modifier,
-        shape = RoundedCornerShape(18.dp),
-        color = SurfaceCard,
-        border = BorderStroke(1.dp, HairlineBorder)
-    ) {
-        Column(
-            modifier = Modifier.padding(horizontal = 14.dp, vertical = 12.dp),
-            verticalArrangement = Arrangement.spacedBy(8.dp)
-        ) {
-            Row(
-                modifier = Modifier.fillMaxWidth(),
-                verticalAlignment = Alignment.CenterVertically,
-                horizontalArrangement = Arrangement.SpaceBetween
-            ) {
-                Row(
-                    verticalAlignment = Alignment.CenterVertically,
-                    horizontalArrangement = Arrangement.spacedBy(6.dp)
-                ) {
-                    icon()
-                    Text(
-                        text = label,
-                        style = MaterialTheme.typography.bodySmall,
-                        color = InkSecondary
-                    )
-                }
-                if (charging) {
-                    Icon(
-                        imageVector = Icons.Rounded.Bolt,
-                        contentDescription = "Charging",
-                        tint = OraimoLime,
-                        modifier = Modifier.size(16.dp)
-                    )
-                }
-            }
-            Text(
-                text = "$percent%",
-                style = MaterialTheme.typography.titleLarge.copy(fontFeatureSettings = "tnum"),
-                color = InkPrimary
+            Spacer(modifier = Modifier.height(6.dp))
+
+            DeviceProductArtwork(
+                visualType = state.profile.visualType,
+                contentDescription = displayTitle,
+                modifier = Modifier.size(228.dp),
+                cornerRadius = 28.dp
             )
-            BatteryLevelBar(
-                percent = percent,
+
+            BatteryStrip(state = state)
+
+            if (features.anc) {
+                NoiseControlBar(
+                    currentMode = state.noiseMode,
+                    onSelectMode = onSetNoiseMode
+                )
+            }
+
+            // Equalizer row
+            Surface(
+                shape = RoundedCornerShape(18.dp),
+                color = colors.surface,
                 modifier = Modifier
                     .fillMaxWidth()
-                    .height(4.dp)
-            )
+                    .clip(RoundedCornerShape(18.dp))
+                    .clickable(onClick = onOpenEqualizer)
+            ) {
+                Row(
+                    modifier = Modifier
+                        .fillMaxWidth()
+                        .padding(horizontal = 18.dp, vertical = 18.dp),
+                    verticalAlignment = Alignment.CenterVertically
+                ) {
+                    Text(
+                        text = "Equalizer",
+                        style = MaterialTheme.typography.titleMedium,
+                        color = colors.inkPrimary,
+                        modifier = Modifier.weight(1f)
+                    )
+                    Text(
+                        text = activeEqLabel,
+                        style = MaterialTheme.typography.bodyMedium,
+                        color = colors.inkSecondary
+                    )
+                    Spacer(modifier = Modifier.width(12.dp))
+                    MiniEqSparkline(bands = activeEqBands)
+                    Spacer(modifier = Modifier.width(8.dp))
+                    Icon(
+                        imageVector = Icons.Rounded.ChevronRight,
+                        contentDescription = null,
+                        tint = colors.inkMuted
+                    )
+                }
+            }
+
+            Spacer(modifier = Modifier.height(16.dp))
         }
     }
 }
 
-// ── Audio Routing Banner ─────────────────────────────────────────
+// ── Battery Strip (Flat, Uncluttered) ────────────────────────────
 
 @Composable
-private fun AudioRoutingBanner(onConnectAudio: () -> Unit) {
-    Surface(
-        shape = RoundedCornerShape(18.dp),
-        color = StatusAmberSoft,
-        border = BorderStroke(1.dp, StatusAmber.copy(alpha = 0.45f)),
-        modifier = Modifier.fillMaxWidth()
-    ) {
-        Row(
-            modifier = Modifier
-                .fillMaxWidth()
-                .padding(14.dp),
-            verticalAlignment = Alignment.CenterVertically,
-            horizontalArrangement = Arrangement.spacedBy(12.dp)
-        ) {
-            Box(
-                modifier = Modifier
-                    .size(40.dp)
-                    .clip(RoundedCornerShape(12.dp))
-                    .background(StatusAmber.copy(alpha = 0.2f)),
-                contentAlignment = Alignment.Center
-            ) {
-                Icon(
-                    imageVector = Icons.Rounded.Headphones,
-                    contentDescription = null,
-                    tint = StatusAmber
-                )
-            }
-            Column(modifier = Modifier.weight(1f)) {
-                Text(
-                    text = "Audio isn't routed yet",
-                    style = MaterialTheme.typography.titleSmall,
-                    color = InkPrimary
-                )
-                Text(
-                    text = "Connect audio so music plays through your earbuds instead of phone speakers.",
-                    style = MaterialTheme.typography.bodySmall,
-                    color = InkSecondary
-                )
-            }
-            Button(
-                onClick = onConnectAudio,
-                shape = RoundedCornerShape(12.dp),
-                colors = ButtonDefaults.buttonColors(
-                    containerColor = StatusAmber,
-                    contentColor = OnLimeInk
-                ),
-                contentPadding = PaddingValues(horizontal = 12.dp, vertical = 8.dp),
-                modifier = Modifier.height(40.dp)
-            ) {
-                Text("Connect", fontWeight = FontWeight.SemiBold, fontSize = 13.sp)
-            }
-        }
-    }
-}
+private fun BatteryStrip(state: DeviceState) {
+    val colors = AppTheme.colors
+    val battery = state.battery
 
-// ── Noise Control Section (ANC-capable models only) ──────────────
-
-@Composable
-private fun NoiseControlSection(
-    currentMode: NoiseControlMode,
-    onSelectMode: (NoiseControlMode) -> Unit
-) {
-    Column(verticalArrangement = Arrangement.spacedBy(10.dp)) {
-        Text(
-            text = "Noise control",
-            style = MaterialTheme.typography.titleSmall,
-            color = InkSecondary,
-            modifier = Modifier.padding(start = 4.dp)
-        )
+    if (state.profile.isSingleUnit) {
+        if (!battery.hasSingle) return
         Surface(
-            shape = RoundedCornerShape(20.dp),
-            color = SurfaceCard,
-            border = BorderStroke(1.dp, HairlineBorder),
+            shape = RoundedCornerShape(18.dp),
+            color = colors.surface,
             modifier = Modifier.fillMaxWidth()
         ) {
             Row(
                 modifier = Modifier
                     .fillMaxWidth()
-                    .padding(6.dp),
-                horizontalArrangement = Arrangement.spacedBy(6.dp)
+                    .padding(horizontal = 18.dp, vertical = 16.dp),
+                verticalAlignment = Alignment.CenterVertically,
+                horizontalArrangement = Arrangement.spacedBy(14.dp)
             ) {
-                listOf(
-                    Triple(NoiseControlMode.ANC, "ANC", Icons.Rounded.NoiseAware),
-                    Triple(NoiseControlMode.OFF, "Off", Icons.Rounded.DoNotDisturbOn),
-                    Triple(NoiseControlMode.TRANSPARENCY, "Aware", Icons.Rounded.Hearing)
-                ).forEach { (mode, shortLabel, icon) ->
-                    val selected = currentMode == mode
-                    Column(
-                        modifier = Modifier
-                            .weight(1f)
-                            .clip(RoundedCornerShape(15.dp))
-                            .background(if (selected) OraimoLime else Color.Transparent)
-                            .clickable { onSelectMode(mode) }
-                            .padding(vertical = 12.dp),
-                        horizontalAlignment = Alignment.CenterHorizontally,
-                        verticalArrangement = Arrangement.spacedBy(4.dp)
+                Text("Battery", style = MaterialTheme.typography.bodyMedium, color = colors.inkSecondary)
+                BatteryLevelBar(
+                    percent = battery.singlePercent,
+                    modifier = Modifier
+                        .weight(1f)
+                        .height(4.dp)
+                )
+                Text(
+                    text = "${battery.singlePercent}%",
+                    style = MaterialTheme.typography.titleMedium.copy(fontFeatureSettings = "tnum"),
+                    color = colors.inkPrimary
+                )
+            }
+        }
+        return
+    }
+
+    val units = buildList {
+        val isOpenEar = state.profile.formFactor == DeviceFormFactor.OPEN_EAR
+        if (battery.hasLeft) add(Triple("L", battery.leftPercent, battery.leftCharging to isOpenEar))
+        if (battery.hasRight) add(Triple("R", battery.rightPercent, battery.rightCharging to isOpenEar))
+        if (battery.hasCase) add(Triple("Case", battery.casePercent, battery.caseCharging to false))
+    }
+
+    if (units.isEmpty()) {
+        Row(
+            verticalAlignment = Alignment.CenterVertically,
+            horizontalArrangement = Arrangement.spacedBy(8.dp),
+            modifier = Modifier.padding(vertical = 8.dp)
+        ) {
+            CircularProgressIndicator(
+                modifier = Modifier.size(14.dp),
+                strokeWidth = 2.dp,
+                color = colors.accent
+            )
+            Text("Reading battery", style = MaterialTheme.typography.bodySmall, color = colors.inkSecondary)
+        }
+        return
+    }
+
+    Surface(
+        shape = RoundedCornerShape(18.dp),
+        color = colors.surface,
+        modifier = Modifier.fillMaxWidth()
+    ) {
+        Row(
+            modifier = Modifier
+                .fillMaxWidth()
+                .padding(vertical = 16.dp),
+            verticalAlignment = Alignment.CenterVertically
+        ) {
+            units.forEachIndexed { idx, (label, pct, meta) ->
+                val (charging, isOpenEar) = meta
+                Column(
+                    modifier = Modifier
+                        .weight(1f)
+                        .padding(horizontal = 16.dp),
+                    horizontalAlignment = Alignment.CenterHorizontally,
+                    verticalArrangement = Arrangement.spacedBy(6.dp)
+                ) {
+                    Row(
+                        verticalAlignment = Alignment.CenterVertically,
+                        horizontalArrangement = Arrangement.spacedBy(5.dp)
                     ) {
-                        Icon(
-                            imageVector = icon,
-                            contentDescription = shortLabel,
-                            tint = if (selected) OnLimeInk else InkSecondary,
-                            modifier = Modifier.size(20.dp)
-                        )
+                        when (label) {
+                            "L" -> EarbudSideIcon(isLeft = true, tint = colors.inkSecondary, isOpenEar = isOpenEar, modifier = Modifier.size(16.dp))
+                            "R" -> EarbudSideIcon(isLeft = false, tint = colors.inkSecondary, isOpenEar = isOpenEar, modifier = Modifier.size(16.dp))
+                            else -> ChargingCaseIcon(tint = colors.inkSecondary, accent = colors.accent, modifier = Modifier.size(16.dp))
+                        }
                         Text(
-                            text = shortLabel,
-                            style = MaterialTheme.typography.labelLarge,
-                            color = if (selected) OnLimeInk else InkSecondary
+                            text = "$pct%",
+                            style = MaterialTheme.typography.titleMedium.copy(fontFeatureSettings = "tnum"),
+                            color = colors.inkPrimary
                         )
+                        if (charging) {
+                            Icon(
+                                imageVector = Icons.Rounded.Bolt,
+                                contentDescription = "Charging",
+                                tint = colors.accent,
+                                modifier = Modifier.size(14.dp)
+                            )
+                        }
                     }
+                    BatteryLevelBar(
+                        percent = pct,
+                        modifier = Modifier
+                            .fillMaxWidth()
+                            .height(3.dp)
+                    )
+                }
+                if (idx < units.lastIndex) {
+                    Box(
+                        modifier = Modifier
+                            .width(1.dp)
+                            .height(28.dp)
+                            .background(colors.divider)
+                    )
                 }
             }
         }
     }
 }
 
-// ── Reusable Clean Feature Rows ──────────────────────────────────
+// ── Noise Control Bar (ANC Models Only) ──────────────────────────
 
 @Composable
-private fun NavigationFeatureRow(
-    icon: ImageVector,
+private fun NoiseControlBar(
+    currentMode: NoiseControlMode,
+    onSelectMode: (NoiseControlMode) -> Unit
+) {
+    val colors = AppTheme.colors
+    Surface(
+        shape = RoundedCornerShape(16.dp),
+        color = colors.surface,
+        modifier = Modifier.fillMaxWidth()
+    ) {
+        Row(
+            modifier = Modifier
+                .fillMaxWidth()
+                .padding(4.dp),
+            horizontalArrangement = Arrangement.spacedBy(4.dp)
+        ) {
+            listOf(
+                NoiseControlMode.ANC to "ANC",
+                NoiseControlMode.OFF to "Off",
+                NoiseControlMode.TRANSPARENCY to "Transparency"
+            ).forEach { (mode, label) ->
+                val selected = currentMode == mode
+                Box(
+                    modifier = Modifier
+                        .weight(1f)
+                        .height(44.dp)
+                        .clip(RoundedCornerShape(12.dp))
+                        .background(if (selected) colors.accent else Color.Transparent)
+                        .clickable { onSelectMode(mode) },
+                    contentAlignment = Alignment.Center
+                ) {
+                    Text(
+                        text = label,
+                        style = MaterialTheme.typography.labelLarge,
+                        color = if (selected) colors.onAccent else colors.inkSecondary,
+                        maxLines = 1,
+                        overflow = TextOverflow.Ellipsis
+                    )
+                }
+            }
+        }
+    }
+}
+
+// ── Device Settings Screen (All Secondary Controls & Features) ───
+
+@OptIn(ExperimentalMaterial3Api::class)
+@Composable
+private fun DeviceSettingsScreen(
+    state: DeviceState,
+    isFinderRinging: Boolean,
+    onBack: () -> Unit,
+    onOpenTouchControls: () -> Unit,
+    onOpenDualDevice: () -> Unit,
+    onOpenFindEarbuds: () -> Unit,
+    onOpenRename: () -> Unit,
+    onRefresh: () -> Unit,
+    onSwitchDevice: () -> Unit,
+    onSetGameMode: (Boolean) -> Unit,
+    onSetSpatialAudio: (Boolean) -> Unit,
+    onSetAdaptiveVolume: (Boolean) -> Unit,
+    onSetInEarDetection: (Boolean) -> Unit
+) {
+    val colors = AppTheme.colors
+    val features = state.features
+
+    val toggles = buildList<Triple<String, Boolean, (Boolean) -> Unit>> {
+        if (features.gameMode) add(Triple("Game mode", state.gameMode, onSetGameMode))
+        if (features.spatialAudio) add(Triple("Spatial audio", state.spatialAudio, onSetSpatialAudio))
+        if (features.adaptiveVolume) add(Triple("Adaptive volume", state.adaptiveVolume, onSetAdaptiveVolume))
+        if (features.inEarDetection) add(Triple("In-ear detection", state.inEarDetection, onSetInEarDetection))
+    }
+
+    Scaffold(
+        containerColor = colors.canvas,
+        topBar = {
+            TopAppBar(
+                colors = TopAppBarDefaults.topAppBarColors(
+                    containerColor = colors.canvas,
+                    titleContentColor = colors.inkPrimary
+                ),
+                navigationIcon = {
+                    IconButton(onClick = onBack, modifier = Modifier.size(48.dp)) {
+                        Icon(
+                            imageVector = Icons.AutoMirrored.Rounded.ArrowBack,
+                            contentDescription = "Back",
+                            tint = colors.inkPrimary
+                        )
+                    }
+                },
+                title = {
+                    Text(
+                        text = "Settings",
+                        style = MaterialTheme.typography.titleLarge,
+                        color = colors.inkPrimary
+                    )
+                }
+            )
+        }
+    ) { padding ->
+        Column(
+            modifier = Modifier
+                .fillMaxSize()
+                .padding(padding)
+                .verticalScroll(rememberScrollState())
+                .padding(horizontal = 16.dp, vertical = 8.dp),
+            verticalArrangement = Arrangement.spacedBy(16.dp)
+        ) {
+            // Controls & Sound Modes
+            if (features.touchControls || toggles.isNotEmpty()) {
+                Surface(
+                    shape = RoundedCornerShape(18.dp),
+                    color = colors.surface,
+                    modifier = Modifier.fillMaxWidth()
+                ) {
+                    Column(modifier = Modifier.fillMaxWidth()) {
+                        var hasPrev = false
+                        if (features.touchControls) {
+                            SettingsNavRow(
+                                title = "Touch controls",
+                                value = null,
+                                onClick = onOpenTouchControls
+                            )
+                            hasPrev = true
+                        }
+                        toggles.forEach { (label, checked, onChange) ->
+                            if (hasPrev) SettingsDivider()
+                            SettingsToggleRow(
+                                title = label,
+                                checked = checked,
+                                onCheckedChange = onChange
+                            )
+                            hasPrev = true
+                        }
+                    }
+                }
+            }
+
+            // Device Utilities
+            if (features.dualDevice || features.findEarbuds || features.renameDevice) {
+                Surface(
+                    shape = RoundedCornerShape(18.dp),
+                    color = colors.surface,
+                    modifier = Modifier.fillMaxWidth()
+                ) {
+                    Column(modifier = Modifier.fillMaxWidth()) {
+                        var hasPrev = false
+                        if (features.dualDevice) {
+                            SettingsNavRow(
+                                title = "Dual-device",
+                                value = if (state.dualDeviceEnabled) "On" else "Off",
+                                accentValue = state.dualDeviceEnabled,
+                                onClick = onOpenDualDevice
+                            )
+                            hasPrev = true
+                        }
+                        if (features.findEarbuds) {
+                            if (hasPrev) SettingsDivider()
+                            SettingsNavRow(
+                                title = "Find earbuds",
+                                value = if (isFinderRinging) "Ringing" else null,
+                                accentValue = isFinderRinging,
+                                onClick = onOpenFindEarbuds
+                            )
+                            hasPrev = true
+                        }
+                        if (features.renameDevice) {
+                            if (hasPrev) SettingsDivider()
+                            SettingsNavRow(
+                                title = "Rename",
+                                value = null,
+                                onClick = onOpenRename
+                            )
+                        }
+                    }
+                }
+            }
+
+            // Connection actions
+            Surface(
+                shape = RoundedCornerShape(18.dp),
+                color = colors.surface,
+                modifier = Modifier.fillMaxWidth()
+            ) {
+                Column(modifier = Modifier.fillMaxWidth()) {
+                    SettingsNavRow(title = "Refresh", value = null, showChevron = false, onClick = onRefresh)
+                    SettingsDivider()
+                    SettingsNavRow(title = "Switch device", value = null, showChevron = false, onClick = onSwitchDevice)
+                }
+            }
+
+            Spacer(modifier = Modifier.height(16.dp))
+        }
+    }
+}
+
+@Composable
+private fun SettingsNavRow(
     title: String,
-    subtitle: String,
-    accentSubtitle: Boolean = false,
-    trailingContent: (@Composable () -> Unit)? = null,
+    value: String?,
+    accentValue: Boolean = false,
+    showChevron: Boolean = true,
     onClick: () -> Unit
 ) {
+    val colors = AppTheme.colors
     Row(
         modifier = Modifier
             .fillMaxWidth()
             .clickable(onClick = onClick)
-            .padding(horizontal = 16.dp, vertical = 15.dp),
+            .padding(horizontal = 16.dp, vertical = 16.dp),
         verticalAlignment = Alignment.CenterVertically
     ) {
-        Box(
-            modifier = Modifier
-                .size(40.dp)
-                .clip(RoundedCornerShape(12.dp))
-                .background(SurfaceElevated),
-            contentAlignment = Alignment.Center
-        ) {
-            Icon(
-                imageVector = icon,
-                contentDescription = null,
-                tint = OraimoLime,
-                modifier = Modifier.size(20.dp)
-            )
-        }
-        Spacer(modifier = Modifier.width(14.dp))
-        Column(modifier = Modifier.weight(1f)) {
-            Text(
-                text = title,
-                style = MaterialTheme.typography.titleMedium,
-                color = InkPrimary,
-                maxLines = 1,
-                overflow = TextOverflow.Ellipsis
-            )
-            Text(
-                text = subtitle,
-                style = MaterialTheme.typography.bodySmall,
-                color = if (accentSubtitle) OraimoLime else InkSecondary,
-                maxLines = 1,
-                overflow = TextOverflow.Ellipsis
-            )
-        }
-        if (trailingContent != null) {
-            Spacer(modifier = Modifier.width(10.dp))
-            trailingContent()
-        }
-        Spacer(modifier = Modifier.width(8.dp))
-        Icon(
-            imageVector = Icons.Rounded.ChevronRight,
-            contentDescription = null,
-            tint = InkMuted
+        Text(
+            text = title,
+            style = MaterialTheme.typography.bodyLarge,
+            color = colors.inkPrimary,
+            modifier = Modifier.weight(1f)
         )
+        if (value != null) {
+            Text(
+                text = value,
+                style = MaterialTheme.typography.bodyMedium,
+                color = if (accentValue) colors.accent else colors.inkSecondary
+            )
+        }
+        if (showChevron) {
+            Spacer(modifier = Modifier.width(6.dp))
+            Icon(
+                imageVector = Icons.Rounded.ChevronRight,
+                contentDescription = null,
+                tint = colors.inkMuted
+            )
+        }
     }
 }
 
 @Composable
-private fun ToggleFeatureRow(
-    icon: ImageVector,
+private fun SettingsToggleRow(
     title: String,
-    subtitle: String,
     checked: Boolean,
     onCheckedChange: (Boolean) -> Unit
 ) {
+    val colors = AppTheme.colors
     Row(
         modifier = Modifier
             .fillMaxWidth()
             .clickable { onCheckedChange(!checked) }
-            .padding(horizontal = 16.dp, vertical = 14.dp),
+            .padding(horizontal = 16.dp, vertical = 10.dp),
         verticalAlignment = Alignment.CenterVertically
     ) {
-        Box(
-            modifier = Modifier
-                .size(40.dp)
-                .clip(RoundedCornerShape(12.dp))
-                .background(if (checked) OraimoLimeSoft else SurfaceElevated),
-            contentAlignment = Alignment.Center
-        ) {
-            Icon(
-                imageVector = icon,
-                contentDescription = null,
-                tint = if (checked) OraimoLime else InkSecondary,
-                modifier = Modifier.size(20.dp)
-            )
-        }
-        Spacer(modifier = Modifier.width(14.dp))
-        Column(modifier = Modifier.weight(1f)) {
-            Text(
-                text = title,
-                style = MaterialTheme.typography.titleMedium,
-                color = InkPrimary,
-                maxLines = 1,
-                overflow = TextOverflow.Ellipsis
-            )
-            Text(
-                text = subtitle,
-                style = MaterialTheme.typography.bodySmall,
-                color = InkSecondary,
-                maxLines = 2,
-                overflow = TextOverflow.Ellipsis
-            )
-        }
-        Spacer(modifier = Modifier.width(10.dp))
+        Text(
+            text = title,
+            style = MaterialTheme.typography.bodyLarge,
+            color = colors.inkPrimary,
+            modifier = Modifier.weight(1f)
+        )
         Switch(
             checked = checked,
             onCheckedChange = onCheckedChange,
             colors = SwitchDefaults.colors(
-                checkedThumbColor = OnLimeInk,
-                checkedTrackColor = OraimoLime,
-                uncheckedThumbColor = InkSecondary,
-                uncheckedTrackColor = SurfaceSoft,
-                uncheckedBorderColor = HairlineBorder
+                checkedThumbColor = colors.onAccent,
+                checkedTrackColor = colors.accent,
+                uncheckedThumbColor = colors.inkSecondary,
+                uncheckedTrackColor = colors.surfaceSubtle,
+                uncheckedBorderColor = colors.divider
             )
         )
     }
 }
 
 @Composable
-private fun RowDivider() {
+private fun SettingsDivider() {
     HorizontalDivider(
-        color = HairlineBorder,
-        modifier = Modifier.padding(start = 70.dp, end = 16.dp)
+        color = AppTheme.colors.divider,
+        modifier = Modifier.padding(horizontal = 16.dp)
     )
 }
 
@@ -1149,10 +826,11 @@ private fun DualDeviceBottomSheet(
     onDisconnect: (String) -> Unit,
     onRemove: (String) -> Unit
 ) {
+    val colors = AppTheme.colors
     ModalBottomSheet(
         onDismissRequest = onDismiss,
-        containerColor = SurfaceCard,
-        dragHandle = { BottomSheetDefaults.DragHandle(color = HairlineBorder) }
+        containerColor = colors.surface,
+        dragHandle = { BottomSheetDefaults.DragHandle(color = colors.divider) }
     ) {
         Column(
             modifier = Modifier
@@ -1160,60 +838,36 @@ private fun DualDeviceBottomSheet(
                 .navigationBarsPadding()
                 .verticalScroll(rememberScrollState())
                 .padding(horizontal = 20.dp, vertical = 4.dp),
-            verticalArrangement = Arrangement.spacedBy(16.dp)
+            verticalArrangement = Arrangement.spacedBy(14.dp)
         ) {
             Row(
                 modifier = Modifier.fillMaxWidth(),
                 verticalAlignment = Alignment.CenterVertically,
                 horizontalArrangement = Arrangement.SpaceBetween
             ) {
-                Column(modifier = Modifier.weight(1f)) {
-                    Text(
-                        text = "Dual-device connection",
-                        style = MaterialTheme.typography.titleLarge,
-                        color = InkPrimary
-                    )
-                    Spacer(modifier = Modifier.height(2.dp))
-                    Text(
-                        text = "Stay connected to your phone and laptop at the same time",
-                        style = MaterialTheme.typography.bodySmall,
-                        color = InkSecondary
-                    )
-                }
-                Spacer(modifier = Modifier.width(12.dp))
+                Text(
+                    text = "Dual-device",
+                    style = MaterialTheme.typography.titleLarge,
+                    color = colors.inkPrimary
+                )
                 Switch(
                     checked = state.dualDeviceEnabled,
                     onCheckedChange = onToggle,
                     colors = SwitchDefaults.colors(
-                        checkedThumbColor = OnLimeInk,
-                        checkedTrackColor = OraimoLime,
-                        uncheckedThumbColor = InkSecondary,
-                        uncheckedTrackColor = SurfaceSoft,
-                        uncheckedBorderColor = HairlineBorder
+                        checkedThumbColor = colors.onAccent,
+                        checkedTrackColor = colors.accent,
+                        uncheckedThumbColor = colors.inkSecondary,
+                        uncheckedTrackColor = colors.surfaceSubtle,
+                        uncheckedBorderColor = colors.divider
                     )
                 )
             }
 
-            Surface(
-                shape = RoundedCornerShape(18.dp),
-                color = SurfaceElevated,
-                border = BorderStroke(1.dp, HairlineBorder),
-                modifier = Modifier.fillMaxWidth()
-            ) {
-                Column(
-                    modifier = Modifier.padding(16.dp),
-                    verticalArrangement = Arrangement.spacedBy(10.dp)
-                ) {
-                    Text(
-                        text = "How to connect a laptop or second device",
-                        style = MaterialTheme.typography.titleSmall,
-                        color = InkPrimary
-                    )
-                    StepGuideRow("1", "Turn Dual-device connection on above while both earbuds are out of the case.")
-                    StepGuideRow("2", "Connect your earbuds from your laptop's Bluetooth settings (select high-quality Stereo audio, not Hands-Free).")
-                    StepGuideRow("3", "Play a video on your laptop — your phone audio pauses automatically. Pause or close the video to switch back.")
-                }
-            }
+            Text(
+                text = "Turn this on with both earbuds out of the case, then connect your laptop or second phone in its Bluetooth settings. Use Stereo (A2DP) on your computer so audio switches back automatically when you pause.",
+                style = MaterialTheme.typography.bodyMedium,
+                color = colors.inkSecondary
+            )
 
             if (state.features.dualDeviceList) {
                 Row(
@@ -1224,74 +878,62 @@ private fun DualDeviceBottomSheet(
                     Text(
                         text = "Paired devices",
                         style = MaterialTheme.typography.titleSmall,
-                        color = InkSecondary
+                        color = colors.inkSecondary
                     )
                     TextButton(onClick = onRefreshList) {
-                        Text("Refresh", color = OraimoLime)
+                        Text("Refresh", color = colors.accent)
                     }
                 }
                 if (state.dualDevices.isEmpty()) {
                     Text(
-                        text = "No second device paired yet.",
+                        text = "No second device paired.",
                         style = MaterialTheme.typography.bodyMedium,
-                        color = InkMuted,
-                        modifier = Modifier.padding(bottom = 8.dp)
+                        color = colors.inkMuted
                     )
                 } else {
                     state.dualDevices.forEach { dev ->
-                        Surface(
-                            shape = RoundedCornerShape(16.dp),
-                            color = SurfaceElevated,
-                            border = BorderStroke(
-                                1.dp,
-                                if (dev.connected) OraimoLime.copy(alpha = 0.45f) else HairlineBorder
-                            ),
-                            modifier = Modifier.fillMaxWidth()
+                        Row(
+                            modifier = Modifier
+                                .fillMaxWidth()
+                                .clip(RoundedCornerShape(12.dp))
+                                .background(colors.surfaceSubtle)
+                                .padding(horizontal = 14.dp, vertical = 10.dp),
+                            verticalAlignment = Alignment.CenterVertically
                         ) {
-                            Row(
-                                modifier = Modifier
-                                    .fillMaxWidth()
-                                    .padding(horizontal = 14.dp, vertical = 12.dp),
-                                verticalAlignment = Alignment.CenterVertically
-                            ) {
-                                Icon(
-                                    imageVector = if (dev.isThisPhone) Icons.Rounded.Smartphone else Icons.Rounded.Laptop,
-                                    contentDescription = null,
-                                    tint = if (dev.connected) OraimoLime else InkSecondary
+                            Icon(
+                                imageVector = if (dev.isThisPhone) Icons.Rounded.Smartphone else Icons.Rounded.Laptop,
+                                contentDescription = null,
+                                tint = if (dev.connected) colors.accent else colors.inkSecondary
+                            )
+                            Spacer(modifier = Modifier.width(12.dp))
+                            Column(modifier = Modifier.weight(1f)) {
+                                Text(
+                                    text = if (dev.isThisPhone) "${dev.name} (This phone)" else dev.name,
+                                    style = MaterialTheme.typography.titleSmall,
+                                    color = colors.inkPrimary,
+                                    maxLines = 1,
+                                    overflow = TextOverflow.Ellipsis
                                 )
-                                Spacer(modifier = Modifier.width(12.dp))
-                                Column(modifier = Modifier.weight(1f)) {
-                                    Text(
-                                        text = if (dev.isThisPhone) "${dev.name} (This phone)" else dev.name,
-                                        style = MaterialTheme.typography.titleSmall,
-                                        color = InkPrimary,
-                                        maxLines = 1,
-                                        overflow = TextOverflow.Ellipsis
-                                    )
-                                    Text(
-                                        text = if (dev.connected) "Connected" else "Paired",
-                                        style = MaterialTheme.typography.bodySmall,
-                                        color = if (dev.connected) OraimoLime else InkMuted
-                                    )
+                                Text(
+                                    text = if (dev.connected) "Connected" else "Paired",
+                                    style = MaterialTheme.typography.bodySmall,
+                                    color = if (dev.connected) colors.accent else colors.inkMuted
+                                )
+                            }
+                            if (!dev.isThisPhone) {
+                                TextButton(
+                                    onClick = {
+                                        if (dev.connected) onDisconnect(dev.mac) else onConnect(dev.mac)
+                                    }
+                                ) {
+                                    Text(if (dev.connected) "Disconnect" else "Connect", color = colors.accent)
                                 }
-                                if (!dev.isThisPhone) {
-                                    TextButton(
-                                        onClick = {
-                                            if (dev.connected) onDisconnect(dev.mac) else onConnect(dev.mac)
-                                        }
-                                    ) {
-                                        Text(
-                                            text = if (dev.connected) "Disconnect" else "Connect",
-                                            color = OraimoLime
-                                        )
-                                    }
-                                    IconButton(onClick = { onRemove(dev.mac) }) {
-                                        Icon(
-                                            imageVector = Icons.Rounded.DeleteOutline,
-                                            contentDescription = "Forget device",
-                                            tint = StatusDanger
-                                        )
-                                    }
+                                IconButton(onClick = { onRemove(dev.mac) }) {
+                                    Icon(
+                                        imageVector = Icons.Rounded.DeleteOutline,
+                                        contentDescription = "Forget",
+                                        tint = colors.danger
+                                    )
                                 }
                             }
                         }
@@ -1304,36 +946,7 @@ private fun DualDeviceBottomSheet(
     }
 }
 
-@Composable
-private fun StepGuideRow(number: String, text: String) {
-    Row(
-        verticalAlignment = Alignment.Top,
-        horizontalArrangement = Arrangement.spacedBy(10.dp)
-    ) {
-        Box(
-            modifier = Modifier
-                .size(22.dp)
-                .clip(CircleShape)
-                .background(OraimoLimeSoft),
-            contentAlignment = Alignment.Center
-        ) {
-            Text(
-                text = number,
-                style = MaterialTheme.typography.labelMedium,
-                fontWeight = FontWeight.Bold,
-                color = OraimoLime
-            )
-        }
-        Text(
-            text = text,
-            style = MaterialTheme.typography.bodySmall,
-            color = InkSecondary,
-            modifier = Modifier.weight(1f)
-        )
-    }
-}
-
-// ── Find My Earbuds Bottom Sheet ─────────────────────────────────
+// ── Find Earbuds Bottom Sheet ────────────────────────────────────
 
 @OptIn(ExperimentalMaterial3Api::class)
 @Composable
@@ -1346,12 +959,13 @@ private fun FindEarbudsBottomSheet(
     onStopChime: () -> Unit,
     onDismiss: () -> Unit
 ) {
+    val colors = AppTheme.colors
     var selectedChannel by remember { mutableStateOf(activeChannel) }
 
     val pulseTransition = rememberInfiniteTransition(label = "ring_pulse")
     val pulseScale by pulseTransition.animateFloat(
         initialValue = 1f,
-        targetValue = 1.18f,
+        targetValue = 1.15f,
         animationSpec = infiniteRepeatable(
             animation = tween(650, easing = FastOutSlowInEasing),
             repeatMode = RepeatMode.Reverse
@@ -1361,8 +975,8 @@ private fun FindEarbudsBottomSheet(
 
     ModalBottomSheet(
         onDismissRequest = onDismiss,
-        containerColor = SurfaceCard,
-        dragHandle = { BottomSheetDefaults.DragHandle(color = HairlineBorder) }
+        containerColor = colors.surface,
+        dragHandle = { BottomSheetDefaults.DragHandle(color = colors.divider) }
     ) {
         Column(
             modifier = Modifier
@@ -1373,59 +987,35 @@ private fun FindEarbudsBottomSheet(
             verticalArrangement = Arrangement.spacedBy(16.dp)
         ) {
             Text(
-                text = "Find my earbuds",
+                text = "Find earbuds",
                 style = MaterialTheme.typography.titleLarge,
-                color = InkPrimary
+                color = colors.inkPrimary
             )
 
-            Surface(
-                shape = RoundedCornerShape(14.dp),
-                color = StatusAmberSoft,
-                border = BorderStroke(1.dp, StatusAmber.copy(alpha = 0.35f)),
-                modifier = Modifier.fillMaxWidth()
-            ) {
-                Row(
-                    modifier = Modifier.padding(12.dp),
-                    verticalAlignment = Alignment.CenterVertically,
-                    horizontalArrangement = Arrangement.spacedBy(10.dp)
-                ) {
-                    Icon(
-                        imageVector = Icons.Rounded.WarningAmber,
-                        contentDescription = null,
-                        tint = StatusAmber,
-                        modifier = Modifier.size(20.dp)
-                    )
-                    Text(
-                        text = "Remove earbuds from your ears before ringing. Your volume resets automatically when you stop.",
-                        style = MaterialTheme.typography.bodySmall,
-                        color = InkPrimary
-                    )
-                }
-            }
+            Text(
+                text = "Take earbuds out of your ears before ringing. Media volume resets when you stop.",
+                style = MaterialTheme.typography.bodySmall,
+                color = colors.inkSecondary,
+                textAlign = TextAlign.Center
+            )
 
             if (!isAudioConnected) {
-                Text(
-                    text = "Connect audio to your earbuds first so they can play the locating chime.",
-                    style = MaterialTheme.typography.bodyMedium,
-                    color = InkSecondary,
-                    textAlign = TextAlign.Center
-                )
                 Button(
                     onClick = onConnectAudio,
-                    shape = RoundedCornerShape(14.dp),
-                    colors = ButtonDefaults.buttonColors(containerColor = OraimoLime, contentColor = OnLimeInk),
+                    shape = RoundedCornerShape(12.dp),
+                    colors = ButtonDefaults.buttonColors(containerColor = colors.accent, contentColor = colors.onAccent),
                     modifier = Modifier
                         .fillMaxWidth()
-                        .height(48.dp)
+                        .height(46.dp)
                 ) {
-                    Text("Connect audio", fontWeight = FontWeight.SemiBold)
+                    Text("Connect audio")
                 }
             } else {
                 Row(
                     modifier = Modifier
                         .fillMaxWidth()
-                        .clip(RoundedCornerShape(16.dp))
-                        .background(SurfaceElevated)
+                        .clip(RoundedCornerShape(12.dp))
+                        .background(colors.surfaceSubtle)
                         .padding(4.dp),
                     horizontalArrangement = Arrangement.spacedBy(4.dp)
                 ) {
@@ -1434,9 +1024,9 @@ private fun FindEarbudsBottomSheet(
                         Box(
                             modifier = Modifier
                                 .weight(1f)
-                                .height(44.dp)
-                                .clip(RoundedCornerShape(12.dp))
-                                .background(if (active) OraimoLime else Color.Transparent)
+                                .height(40.dp)
+                                .clip(RoundedCornerShape(9.dp))
+                                .background(if (active) colors.surface else Color.Transparent)
                                 .clickable {
                                     selectedChannel = ch
                                     if (isRinging) onStartChime(ch)
@@ -1446,7 +1036,7 @@ private fun FindEarbudsBottomSheet(
                             Text(
                                 text = ch.label,
                                 style = MaterialTheme.typography.labelLarge,
-                                color = if (active) OnLimeInk else InkSecondary
+                                color = if (active) colors.inkPrimary else colors.inkSecondary
                             )
                         }
                     }
@@ -1454,17 +1044,17 @@ private fun FindEarbudsBottomSheet(
 
                 Box(
                     modifier = Modifier
-                        .padding(vertical = 8.dp)
-                        .size(112.dp),
+                        .padding(vertical = 6.dp)
+                        .size(100.dp),
                     contentAlignment = Alignment.Center
                 ) {
                     if (isRinging) {
                         Box(
                             modifier = Modifier
-                                .size(104.dp)
+                                .size(92.dp)
                                 .scale(pulseScale)
                                 .clip(CircleShape)
-                                .background(StatusDanger.copy(alpha = 0.22f))
+                                .background(colors.dangerSoft)
                         )
                     }
                     Surface(
@@ -1472,28 +1062,24 @@ private fun FindEarbudsBottomSheet(
                             if (isRinging) onStopChime() else onStartChime(selectedChannel)
                         },
                         shape = CircleShape,
-                        color = if (isRinging) StatusDanger else OraimoLime,
-                        modifier = Modifier.size(84.dp)
+                        color = if (isRinging) colors.danger else colors.accent,
+                        modifier = Modifier.size(76.dp)
                     ) {
                         Box(contentAlignment = Alignment.Center) {
                             Icon(
                                 imageVector = if (isRinging) Icons.Rounded.Stop else Icons.AutoMirrored.Rounded.VolumeUp,
-                                contentDescription = if (isRinging) "Stop chime" else "Play chime",
-                                tint = if (isRinging) Color.White else OnLimeInk,
-                                modifier = Modifier.size(36.dp)
+                                contentDescription = if (isRinging) "Stop" else "Ring",
+                                tint = Color.White,
+                                modifier = Modifier.size(32.dp)
                             )
                         }
                     }
                 }
 
                 Text(
-                    text = if (isRinging) {
-                        "Ringing ${selectedChannel.label.lowercase()} — tap Stop when found"
-                    } else {
-                        "Tap to play a chime"
-                    },
-                    style = MaterialTheme.typography.bodyMedium,
-                    color = if (isRinging) StatusDanger else InkSecondary
+                    text = if (isRinging) "Tap to stop" else "Tap to ring",
+                    style = MaterialTheme.typography.bodySmall,
+                    color = if (isRinging) colors.danger else colors.inkSecondary
                 )
             }
 

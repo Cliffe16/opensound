@@ -10,12 +10,12 @@ import com.opensound.oraimo.ui.screens.EqualizerScreen
 import com.opensound.oraimo.ui.screens.TouchControlsScreen
 import com.opensound.oraimo.ui.theme.OpenSoundTheme
 
-@Preview(showBackground = true, backgroundColor = 0xFF0B0E13, widthDp = 390, heightDp = 844)
+@Preview(showBackground = true, widthDp = 390, heightDp = 844)
 @Composable
-fun DevicePickerPreview() {
+fun DevicePickerLightPreview() {
     val openSnap = OraimoDeviceCatalog.matchByName("oraimo OpenSnap N2")!!
     val freePods = OraimoDeviceCatalog.matchByName("oraimo FreePods 3C")!!
-    OpenSoundTheme {
+    OpenSoundTheme(darkTheme = false) {
         DevicePickerScreen(
             bondedDevices = listOf(
                 BondedBtDevice(
@@ -50,11 +50,11 @@ fun DevicePickerPreview() {
     }
 }
 
-@Preview(showBackground = true, backgroundColor = 0xFF0B0E13, widthDp = 390, heightDp = 844)
+@Preview(showBackground = true, widthDp = 390, heightDp = 844)
 @Composable
-fun OpenSnapN2DashboardPreview() {
+fun OpenSnapN2LightPreview() {
     val profile = OraimoDeviceCatalog.matchByName("oraimo OpenSnap N2")!!
-    OpenSoundTheme {
+    OpenSoundTheme(darkTheme = false) {
         DashboardScreen(
             state = DeviceState(
                 phase = ConnectionPhase.READY,
@@ -63,11 +63,7 @@ fun OpenSnapN2DashboardPreview() {
                 isAudioConnected = true,
                 battery = BatteryState(leftPercent = 85, rightPercent = 90, casePercent = 0),
                 eqState = EqState(modeIndex = 2, bands = listOf(10, 6, 3, -1, -2, -3, 1, 0, 0, 0)),
-                keyGestures = listOf(KeyGesture(EarSide.LEFT, TapAction.DOUBLE_TAP, KeyFunction.PLAY_PAUSE)),
-                gameMode = false,
-                dualDeviceEnabled = true,
-                spatialAudio = true,
-                adaptiveVolume = false
+                dualDeviceEnabled = true
             ),
             customPresets = emptyList(),
             isFinderRinging = false,
@@ -98,11 +94,11 @@ fun OpenSnapN2DashboardPreview() {
     }
 }
 
-@Preview(showBackground = true, backgroundColor = 0xFF0B0E13, widthDp = 390, heightDp = 844)
+@Preview(showBackground = true, widthDp = 390, heightDp = 844)
 @Composable
-fun EqualizerPreview() {
+fun EqualizerDarkPreview() {
     val profile = OraimoDeviceCatalog.matchByName("oraimo OpenSnap N2")!!
-    OpenSoundTheme {
+    OpenSoundTheme(darkTheme = true) {
         EqualizerScreen(
             state = DeviceState(
                 phase = ConnectionPhase.READY,
@@ -119,11 +115,11 @@ fun EqualizerPreview() {
     }
 }
 
-@Preview(showBackground = true, backgroundColor = 0xFF0B0E13, widthDp = 390, heightDp = 844)
+@Preview(showBackground = true, widthDp = 390, heightDp = 844)
 @Composable
-fun TouchControlsPreview() {
+fun TouchControlsLightPreview() {
     val profile = OraimoDeviceCatalog.matchByName("oraimo OpenSnap N2")!!
-    OpenSoundTheme {
+    OpenSoundTheme(darkTheme = false) {
         TouchControlsScreen(
             state = DeviceState(
                 phase = ConnectionPhase.READY,

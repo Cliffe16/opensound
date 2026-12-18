@@ -1,60 +1,50 @@
 # OpenSound
 
-A clean, fast, open-source Android companion app for **oraimo** Bluetooth earbuds, headphones, neckbands, and speakers that speak the JieLi RCSP protocol over Classic Bluetooth SPP.
+An unofficial Android companion app for oraimo Bluetooth earbuds, headphones, neckbands, and speakers that use the JieLi RCSP protocol over Classic Bluetooth SPP.
 
----
+## Why I built this
 
-## Why This Exists
+The official oraimo Sound app was too buggy to use day to day, with unreliable connections and broken controls. I reverse engineered the Bluetooth protocol used by my earbuds (FreePods 3C and OpenSnap N2) and wrote a smaller native Android app in Kotlin and Jetpack Compose that stays out of the way and works reliably.
 
-The official **oraimo Sound** app suffers from frequent connection drops, sluggish UI, intrusive prompts, and bugs that make everyday earbud control frustrating.
+## What it does
 
-**OpenSound** was built from the ground up as a lightweight, reliable, ad-free replacement with zero tracking, no account wall, and a calm dark consumer UI focused strictly on controlling the hardware features your specific earbuds actually have.
+- Follows your phone's light and dark theme.
+- Keeps the main device screen minimal: product view, battery levels, ANC toggle (on models with ANC), and Equalizer.
+- Puts everything else under the top-right Settings gear: Touch controls, Game mode, Spatial audio, Adaptive volume, In-ear detection, Dual-device, Find earbuds, and Rename.
+- Only shows controls your specific hardware supports. Case battery is hidden when the earbuds do not report a case reading.
+- Tracks Android Bluetooth media audio (A2DP/HFP) alongside the settings link and prompts you to connect audio if sound is still going through phone speakers.
+- Plays a stereo-panned chime (Left, Right, or Both) for Find earbuds over media audio, saves your current volume beforehand, and restores it when you stop or leave the app.
+- Supports 7-band and 10-band custom equalizer tuning with saved presets.
 
----
+## Supported devices
 
-## Features
-
-- **Instant Active Audio Spotlight**: Automatically highlights whichever compatible device is currently playing audio so you can jump straight into controls in one tap.
-- **Real Audio Routing Awareness**: Monitors Android Bluetooth A2DP/HFP state alongside the settings link, attempts to route audio automatically, and offers a one-tap **Connect audio** banner if media is still routed to phone speakers.
-- **Hardware-Accurate Controls**: Strictly gates every toggle and screen to what your exact model physically supports — no phantom ANC, Dual-Device, or empty Case battery tiles.
-- **Live Battery Readouts**: Left, Right, and Charging Case levels with charging indicators (Case battery cleanly hides when the buds are out of the case and no case level is reported).
-- **Smooth Animated Equalizer**: Built-in presets (*Standard, HavyBass, Rock, Jazz, Vocal, Flat*, plus *Balance* on supported models), smooth frequency response curve, custom 7-band / 10-band fine-tuning with haptic detents, and saved custom presets.
-- **Touch Controls**: Remap Left and Right Single, Double, and Triple tap gestures (and Tap & Hold on supported models) with quick Music / Volume presets.
-- **Noise Control (ANC Models)**: Switch between Noise Cancelling, Off, and Transparency/Aware mode.
-- **Dual-Device Connection (Multipoint Models)**: Enable dual-device switching so you can stay connected to your phone and laptop simultaneously, plus host management on models that expose a paired-device list.
-- **Safe Find My Earbuds**: Plays a stereo-panned locating chime (Left, Right, or Both) over media audio while saving your original media volume and unconditionally restoring it when stopped or when you leave the app.
-
----
-
-## Supported Devices
-
-OpenSound supports **24 cataloged oraimo JieLi RCSP models** plus a conservative fallback for other compatible JieLi Classic Bluetooth SPP audio devices:
+OpenSound includes profiles for 24 oraimo JieLi RCSP devices, plus a conservative fallback for other paired JieLi Classic Bluetooth SPP devices:
 
 | Category | Models |
-|---|---|
-| **TWS Earbuds** | FreePods 3C, FreePods Pro+, AirBuds 4, SpacePods, SpaceBuds, SpaceBuds 2, SpaceBuds 2i, SpaceBuds Fit, SpaceBuds Neo, SpaceBuds Neo+, SpaceBuds Air+ |
-| **Open-Ear** | OpenSnap N2, OpenSnap N3, OpenSnap Air, OpenSnap 2 |
-| **Headphones & Neckbands** | BoomPop2, BoomPop2S, BoomPop Air+, BoomPop Lite, BoomPop Pro, Necklace Lite, Necklace 5 |
-| **Speakers** | SpaceBox, SpaceBox Active |
+| --- | --- |
+| TWS Earbuds | FreePods 3C, FreePods Pro+, AirBuds 4, SpacePods, SpaceBuds, SpaceBuds 2, SpaceBuds 2i, SpaceBuds Fit, SpaceBuds Neo, SpaceBuds Neo+, SpaceBuds Air+ |
+| Open-Ear | OpenSnap N2, OpenSnap N3, OpenSnap Air, OpenSnap 2 |
+| Headphones & Neckbands | BoomPop2, BoomPop2S, BoomPop Air+, BoomPop Lite, BoomPop Pro, Necklace Lite, Necklace 5 |
+| Speakers | SpaceBox, SpaceBox Active |
 
-> For protocol details, packet framing, and per-command documentation, see [PROTOCOL.md](PROTOCOL.md).
-
----
+Protocol notes, packet framing, and command tables are in [PROTOCOL.md](PROTOCOL.md).
 
 ## Installation
 
 ### Requirements
-- **Android 8.0 (API 26)** or newer (tested on Android 14 / Samsung Galaxy A13)
-- **JDK 21** and **Android SDK (API 35)** to build from source
 
-### Option 1: Build & Install via Gradle + ADB
-1. Clone this repository:
+- Android 8.0 (API 26) or newer (tested on Android 14 / Samsung Galaxy A13)
+- JDK 21 and Android SDK (API 35) to build from source
+
+### Build and install with Gradle and ADB
+
+1. Clone the repository:
    ```bash
    git clone https://github.com/Cliffe16/opensound.git
    cd opensound/opensound-app
    ```
-2. Pair your earbuds with your phone in Android Bluetooth settings.
-3. Connect your Android phone over USB with **USB Debugging** enabled, then build and install the debug APK:
+2. Pair your earbuds in Android Bluetooth settings.
+3. Connect your phone over USB with USB Debugging enabled, then build and install:
    ```bash
    # Linux / macOS
    ./gradlew assembleDebug
@@ -65,28 +55,30 @@ OpenSound supports **24 cataloged oraimo JieLi RCSP models** plus a conservative
    .\gradlew.bat assembleDebug
    adb install -r -g app\build\outputs\apk\debug\app-debug.apk
    ```
-4. Launch **OpenSound**, grant Bluetooth permissions when prompted, and tap your earbuds.
+4. Open **OpenSound**, allow Bluetooth permissions, and pick your device.
 
-### Option 2: Build in Android Studio
-1. Open the `opensound-app/` folder in **Android Studio**.
-2. Let Gradle sync, connect your device, and click **Run**.
+### Build in Android Studio
 
-### Running Unit Tests
+1. Open `opensound-app/` in Android Studio.
+2. Wait for Gradle sync, connect your phone, and press Run.
+
+### Run tests
+
 ```bash
 cd opensound-app
 ./gradlew testDebugUnitTest
 ```
 
-### Tip for Ubuntu / Linux Dual-Device Switching
-On models with Dual-Device hardware (such as **oraimo OpenSnap N2**):
-1. Turn **Dual-device connection** ON in OpenSound while both earbuds are out of the case, then connect your earbuds on Ubuntu.
-2. In **Ubuntu Settings → Sound → Output**, select **High Fidelity Playback (A2DP Sink)** (avoid Handsfree/HFP, which locks the audio link).
-3. If pausing a browser video on Ubuntu doesn't immediately release audio back to your phone, configure WirePlumber to suspend idle BlueZ outputs after ~2 seconds (`session.suspend-timeout-seconds = 2`).
+### Dual-device switching on Ubuntu
 
----
+For models with multipoint hardware (such as OpenSnap N2):
 
-## Legal, Clean-Room & License Notice
+1. Turn **Dual-device** on in OpenSound Settings while both earbuds are out of the case, then pair them on Ubuntu.
+2. In Ubuntu Settings -> Sound -> Output, pick **High Fidelity Playback (A2DP Sink)** instead of Handsfree (HFP/HSP).
+3. If pausing a video on Ubuntu does not hand audio back to your phone, configure WirePlumber to suspend idle BlueZ outputs after 2 seconds (`session.suspend-timeout-seconds = 2`).
 
-- **License**: Licensed under the **GNU General Public License v3.0 (GPL-3.0)** — see [LICENSE](LICENSE) for full terms.
-- **Clean-Room Interoperability**: OpenSound is an independent, unofficial open-source companion app created through black-box/protocol interoperability analysis so device owners can reliably control hardware they own. This repository contains **zero proprietary binaries, zero decompiled code, and zero copyrighted assets** from the official oraimo Sound application.
-- **Trademarks**: *oraimo*, *FreePods*, *OpenSnap*, *SpaceBuds*, *BoomPop*, *Necklace*, and *SpaceBox* are trademarks of Transsion Holdings / oraimo. This project is not affiliated with, sponsored by, or endorsed by oraimo or Transsion Holdings.
+## License and disclaimer
+
+OpenSound is licensed under the **GNU General Public License v3.0 (GPL-3.0)**. See [LICENSE](LICENSE).
+
+This is an independent interoperability project written from scratch. It contains no proprietary binaries, decompiled source code, or copyrighted assets from the official oraimo Sound app. Product names belong to Transsion Holdings / oraimo and are used only to identify compatible hardware.

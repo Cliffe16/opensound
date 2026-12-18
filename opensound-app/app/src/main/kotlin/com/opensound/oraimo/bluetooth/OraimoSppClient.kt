@@ -117,7 +117,7 @@ class OraimoSppClient(
         if (!silent) {
             _state.value = DeviceState(
                 phase = ConnectionPhase.DISCONNECTED,
-                statusMessage = "Choose your earbuds to get started"
+                statusMessage = "Select a device"
             )
         }
     }
@@ -129,9 +129,9 @@ class OraimoSppClient(
 
     private fun friendlyDisconnectMessage(deviceName: String, wasPreviouslyConnected: Boolean): String {
         return if (wasPreviouslyConnected) {
-            "Connection to $deviceName was lost. Make sure they're nearby and out of the case, then try reconnecting."
+            "$deviceName disconnected. Keep the earbuds nearby and try again."
         } else {
-            "Couldn't reach $deviceName right now. Open the case or take the earbuds out, make sure Bluetooth is on, and try again."
+            "Could not connect to $deviceName. Take the earbuds out of the case and try again."
         }
     }
 

@@ -3,7 +3,6 @@ package com.opensound.oraimo.ui.screens
 import androidx.compose.animation.core.FastOutSlowInEasing
 import androidx.compose.animation.core.animateFloatAsState
 import androidx.compose.animation.core.tween
-import androidx.compose.foundation.BorderStroke
 import androidx.compose.foundation.Canvas
 import androidx.compose.foundation.background
 import androidx.compose.foundation.clickable
@@ -16,7 +15,6 @@ import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.foundation.verticalScroll
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.automirrored.rounded.ArrowBack
-import androidx.compose.material.icons.rounded.Add
 import androidx.compose.material.icons.rounded.Close
 import androidx.compose.material.icons.rounded.RestartAlt
 import androidx.compose.material3.*
@@ -35,11 +33,10 @@ import androidx.compose.ui.platform.LocalHapticFeedback
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.unit.dp
-import androidx.compose.ui.unit.sp
 import com.opensound.oraimo.protocol.DeviceState
 import com.opensound.oraimo.protocol.EqPreset
 import com.opensound.oraimo.protocol.OraimoDeviceCatalog
-import com.opensound.oraimo.ui.theme.*
+import com.opensound.oraimo.ui.theme.AppTheme
 import kotlin.math.roundToInt
 
 @OptIn(ExperimentalMaterial3Api::class)
@@ -53,6 +50,7 @@ fun EqualizerScreen(
     onSaveCustomPreset: (String, List<Int>) -> Unit,
     onDeleteCustomPreset: (String) -> Unit
 ) {
+    val colors = AppTheme.colors
     val haptics = LocalHapticFeedback.current
     val activeCount = state.profile.activeEqBandCount
     val builtIns = remember(state.profile) { OraimoDeviceCatalog.builtInEqPresets(state.profile) }
@@ -72,7 +70,6 @@ fun EqualizerScreen(
         }
     }
 
-    // Track dragging cleanly so incoming hardware echoes NEVER snap a slider out from under the user's thumb
     var isDragging by remember { mutableStateOf(false) }
     var localBands by remember {
         mutableStateOf(List(activeCount) { i -> state.eqState.bands.getOrElse(i) { 0 }.coerceIn(-10, 10) })
@@ -80,29 +77,27 @@ fun EqualizerScreen(
     var activePresetId by remember { mutableStateOf<String?>(null) }
     var showSaveDialog by remember { mutableStateOf(false) }
 
-    // Sync from device ONLY when user is not actively dragging a slider
     LaunchedEffect(state.eqState.modeIndex, state.eqState.bands) {
         if (!isDragging) {
             localBands = List(activeCount) { i -> state.eqState.bands.getOrElse(i) { 0 }.coerceIn(-10, 10) }
-            val matchedBuiltIn = builtIns.firstOrNull { it.modeIndex == state.eqState.modeIndex }
-            activePresetId = matchedBuiltIn?.id
+            activePresetId = builtIns.firstOrNull { it.modeIndex == state.eqState.modeIndex }?.id
         }
     }
 
     Scaffold(
-        containerColor = CanvasDark,
+        containerColor = colors.canvas,
         topBar = {
             TopAppBar(
                 colors = TopAppBarDefaults.topAppBarColors(
-                    containerColor = CanvasDark,
-                    titleContentColor = InkPrimary
+                    containerColor = colors.canvas,
+                    titleContentColor = colors.inkPrimary
                 ),
                 navigationIcon = {
                     IconButton(onClick = onBack, modifier = Modifier.size(48.dp)) {
                         Icon(
                             imageVector = Icons.AutoMirrored.Rounded.ArrowBack,
                             contentDescription = "Back",
-                            tint = InkPrimary
+                            tint = colors.inkPrimary
                         )
                     }
                 },
@@ -110,22 +105,24 @@ fun EqualizerScreen(
                     Text(
                         text = "Equalizer",
                         style = MaterialTheme.typography.titleLarge,
-                        color = InkPrimary
+                        color = colors.inkPrimary
                     )
                 },
                 actions = {
+                    TextButton(onClick = { showSaveDialog = true }) {
+                        Text("Save", color = colors.accent)
+                    }
                     IconButton(
                         onClick = {
-                            val flat = List(10) { 0 }
                             localBands = List(activeCount) { 0 }
                             activePresetId = "flat"
-                            onApplyPreset(EqPreset("flat", "Flat", 0, flat))
+                            onApplyPreset(EqPreset("flat", "Flat", 0, List(10) { 0 }))
                         }
                     ) {
                         Icon(
                             imageVector = Icons.Rounded.RestartAlt,
-                            contentDescription = "Reset to flat",
-                            tint = InkSecondary
+                            contentDescription = "Reset",
+                            tint = colors.inkSecondary
                         )
                     }
                 }
@@ -137,148 +134,92 @@ fun EqualizerScreen(
                 .fillMaxSize()
                 .padding(padding)
                 .verticalScroll(rememberScrollState())
-                .padding(horizontal = 20.dp, vertical = 8.dp),
-            verticalArrangement = Arrangement.spacedBy(20.dp)
+                .padding(horizontal = 16.dp, vertical = 8.dp),
+            verticalArrangement = Arrangement.spacedBy(16.dp)
         ) {
-            // Smooth visual EQ frequency response curve
             Surface(
-                shape = RoundedCornerShape(24.dp),
-                color = SurfaceCard,
-                border = BorderStroke(1.dp, HairlineBorder),
+                shape = RoundedCornerShape(18.dp),
+                color = colors.surface,
                 modifier = Modifier.fillMaxWidth()
             ) {
-                Column(modifier = Modifier.padding(18.dp)) {
-                    Row(
-                        modifier = Modifier.fillMaxWidth(),
-                        horizontalArrangement = Arrangement.SpaceBetween,
-                        verticalAlignment = Alignment.CenterVertically
-                    ) {
-                        Text(
-                            text = currentEqName(state.eqState.modeIndex, builtIns, customPresets, activePresetId),
-                            style = MaterialTheme.typography.titleMedium,
-                            color = InkPrimary
-                        )
-                        Text(
-                            text = "-10 dB to +10 dB",
-                            style = MaterialTheme.typography.bodySmall,
-                            color = InkMuted
-                        )
-                    }
-                    Spacer(modifier = Modifier.height(14.dp))
-                    EqResponseCurveCanvas(
-                        bands = localBands,
-                        modifier = Modifier
-                            .fillMaxWidth()
-                            .height(132.dp)
+                EqResponseCurveCanvas(
+                    bands = localBands,
+                    modifier = Modifier
+                        .fillMaxWidth()
+                        .padding(horizontal = 16.dp, vertical = 14.dp)
+                        .height(116.dp)
+                )
+            }
+
+            LazyRow(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+                items(builtIns, key = { it.id }) { preset ->
+                    val selected = activePresetId == preset.id ||
+                        (activePresetId == null && state.eqState.modeIndex == preset.modeIndex)
+                    PresetChip(
+                        label = preset.name,
+                        selected = selected,
+                        onClick = {
+                            activePresetId = preset.id
+                            localBands = List(activeCount) { i ->
+                                preset.bands.getOrElse(i) { 0 }.coerceIn(-10, 10)
+                            }
+                            onApplyPreset(preset)
+                        }
                     )
                 }
             }
 
-            // Sound preset selector
-            Column(verticalArrangement = Arrangement.spacedBy(10.dp)) {
-                Text(
-                    text = "Sound presets",
-                    style = MaterialTheme.typography.titleSmall,
-                    color = InkSecondary
-                )
+            if (customPresets.isNotEmpty()) {
                 LazyRow(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-                    items(builtIns, key = { it.id }) { preset ->
-                        val selected = activePresetId == preset.id ||
-                            (activePresetId == null && state.eqState.modeIndex == preset.modeIndex)
-                        PresetPill(
-                            label = preset.name,
-                            selected = selected,
-                            onClick = {
-                                activePresetId = preset.id
-                                localBands = List(activeCount) { i ->
-                                    preset.bands.getOrElse(i) { 0 }.coerceIn(-10, 10)
-                                }
-                                onApplyPreset(preset)
-                            }
-                        )
-                    }
-                }
-
-                if (customPresets.isNotEmpty()) {
-                    LazyRow(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-                        items(customPresets, key = { it.id }) { preset ->
-                            val selected = activePresetId == preset.id
-                            Surface(
-                                shape = RoundedCornerShape(999.dp),
-                                color = if (selected) OraimoLime else SurfaceElevated,
-                                border = BorderStroke(
-                                    1.dp,
-                                    if (selected) OraimoLime else HairlineBorder
-                                ),
-                                modifier = Modifier
-                                    .clip(RoundedCornerShape(999.dp))
-                                    .clickable {
-                                        activePresetId = preset.id
-                                        localBands = List(activeCount) { i ->
-                                            preset.bands.getOrElse(i) { 0 }.coerceIn(-10, 10)
-                                        }
-                                        onApplyPreset(preset)
+                    items(customPresets, key = { it.id }) { preset ->
+                        val selected = activePresetId == preset.id
+                        Surface(
+                            shape = RoundedCornerShape(999.dp),
+                            color = if (selected) colors.accent else colors.surface,
+                            modifier = Modifier
+                                .clip(RoundedCornerShape(999.dp))
+                                .clickable {
+                                    activePresetId = preset.id
+                                    localBands = List(activeCount) { i ->
+                                        preset.bands.getOrElse(i) { 0 }.coerceIn(-10, 10)
                                     }
-                            ) {
-                                Row(
-                                    modifier = Modifier.padding(start = 14.dp, end = 8.dp, top = 8.dp, bottom = 8.dp),
-                                    verticalAlignment = Alignment.CenterVertically,
-                                    horizontalArrangement = Arrangement.spacedBy(6.dp)
-                                ) {
-                                    Text(
-                                        text = preset.name,
-                                        style = MaterialTheme.typography.labelLarge,
-                                        color = if (selected) OnLimeInk else InkPrimary
-                                    )
-                                    Icon(
-                                        imageVector = Icons.Rounded.Close,
-                                        contentDescription = "Delete preset",
-                                        tint = if (selected) OnLimeInk.copy(alpha = 0.7f) else InkMuted,
-                                        modifier = Modifier
-                                            .size(18.dp)
-                                            .clip(CircleShape)
-                                            .clickable { onDeleteCustomPreset(preset.id) }
-                                    )
+                                    onApplyPreset(preset)
                                 }
+                        ) {
+                            Row(
+                                modifier = Modifier.padding(start = 14.dp, end = 8.dp, top = 8.dp, bottom = 8.dp),
+                                verticalAlignment = Alignment.CenterVertically,
+                                horizontalArrangement = Arrangement.spacedBy(6.dp)
+                            ) {
+                                Text(
+                                    text = preset.name,
+                                    style = MaterialTheme.typography.labelLarge,
+                                    color = if (selected) colors.onAccent else colors.inkPrimary
+                                )
+                                Icon(
+                                    imageVector = Icons.Rounded.Close,
+                                    contentDescription = "Delete",
+                                    tint = if (selected) colors.onAccent.copy(alpha = 0.75f) else colors.inkMuted,
+                                    modifier = Modifier
+                                        .size(16.dp)
+                                        .clip(CircleShape)
+                                        .clickable { onDeleteCustomPreset(preset.id) }
+                                )
                             }
                         }
                     }
                 }
             }
 
-            // Custom band tuning sliders (updates hardware cleanly on release — zero glitches!)
             Surface(
-                shape = RoundedCornerShape(24.dp),
-                color = SurfaceCard,
-                border = BorderStroke(1.dp, HairlineBorder),
+                shape = RoundedCornerShape(18.dp),
+                color = colors.surface,
                 modifier = Modifier.fillMaxWidth()
             ) {
                 Column(
-                    modifier = Modifier.padding(18.dp),
-                    verticalArrangement = Arrangement.spacedBy(10.dp)
+                    modifier = Modifier.padding(horizontal = 16.dp, vertical = 12.dp),
+                    verticalArrangement = Arrangement.spacedBy(4.dp)
                 ) {
-                    Row(
-                        modifier = Modifier.fillMaxWidth(),
-                        horizontalArrangement = Arrangement.SpaceBetween,
-                        verticalAlignment = Alignment.CenterVertically
-                    ) {
-                        Text(
-                            text = "Fine-tune bands",
-                            style = MaterialTheme.typography.titleMedium,
-                            color = InkPrimary
-                        )
-                        TextButton(onClick = { showSaveDialog = true }) {
-                            Icon(
-                                imageVector = Icons.Rounded.Add,
-                                contentDescription = null,
-                                tint = OraimoLime,
-                                modifier = Modifier.size(18.dp)
-                            )
-                            Spacer(modifier = Modifier.width(4.dp))
-                            Text("Save preset", color = OraimoLime)
-                        }
-                    }
-
                     localBands.forEachIndexed { index, db ->
                         Row(
                             modifier = Modifier.fillMaxWidth(),
@@ -287,8 +228,8 @@ fun EqualizerScreen(
                             Text(
                                 text = freqLabels.getOrElse(index) { "" },
                                 style = MaterialTheme.typography.labelMedium,
-                                color = InkSecondary,
-                                modifier = Modifier.width(44.dp)
+                                color = colors.inkSecondary,
+                                modifier = Modifier.width(40.dp)
                             )
                             Slider(
                                 value = db.toFloat(),
@@ -312,28 +253,26 @@ fun EqualizerScreen(
                                 steps = 19,
                                 modifier = Modifier.weight(1f),
                                 colors = SliderDefaults.colors(
-                                    thumbColor = OraimoLime,
-                                    activeTrackColor = OraimoLime,
-                                    inactiveTrackColor = SurfaceSoft,
+                                    thumbColor = colors.accent,
+                                    activeTrackColor = colors.accent,
+                                    inactiveTrackColor = colors.surfaceSubtle,
                                     activeTickColor = Color.Transparent,
                                     inactiveTickColor = Color.Transparent
                                 )
                             )
                             Text(
                                 text = if (db > 0) "+$db" else "$db",
-                                style = MaterialTheme.typography.labelMedium.copy(
-                                    fontFeatureSettings = "tnum"
-                                ),
-                                color = if (db == 0) InkMuted else InkPrimary,
+                                style = MaterialTheme.typography.labelMedium.copy(fontFeatureSettings = "tnum"),
+                                color = if (db == 0) colors.inkMuted else colors.inkPrimary,
                                 textAlign = TextAlign.End,
-                                modifier = Modifier.width(34.dp)
+                                modifier = Modifier.width(32.dp)
                             )
                         }
                     }
                 }
             }
 
-            Spacer(modifier = Modifier.height(16.dp))
+            Spacer(modifier = Modifier.height(12.dp))
         }
     }
 
@@ -341,21 +280,14 @@ fun EqualizerScreen(
         var presetName by remember { mutableStateOf("") }
         AlertDialog(
             onDismissRequest = { showSaveDialog = false },
-            containerColor = SurfaceCard,
-            title = { Text("Save custom preset", color = InkPrimary) },
+            containerColor = colors.surface,
+            title = { Text("Save preset", color = colors.inkPrimary) },
             text = {
                 OutlinedTextField(
                     value = presetName,
                     onValueChange = { presetName = it.take(22) },
-                    label = { Text("Preset name") },
-                    placeholder = { Text("e.g. Deep Bass") },
-                    singleLine = true,
-                    colors = OutlinedTextFieldDefaults.colors(
-                        focusedBorderColor = OraimoLime,
-                        unfocusedBorderColor = HairlineBorder,
-                        focusedTextColor = InkPrimary,
-                        unfocusedTextColor = InkPrimary
-                    )
+                    label = { Text("Name") },
+                    singleLine = true
                 )
             },
             confirmButton = {
@@ -367,46 +299,32 @@ fun EqualizerScreen(
                             showSaveDialog = false
                         }
                     },
-                    colors = ButtonDefaults.buttonColors(containerColor = OraimoLime, contentColor = OnLimeInk)
+                    colors = ButtonDefaults.buttonColors(containerColor = colors.accent, contentColor = colors.onAccent)
                 ) {
-                    Text("Save", fontWeight = FontWeight.SemiBold)
+                    Text("Save", fontWeight = FontWeight.Medium)
                 }
             },
             dismissButton = {
                 TextButton(onClick = { showSaveDialog = false }) {
-                    Text("Cancel", color = InkSecondary)
+                    Text("Cancel", color = colors.inkSecondary)
                 }
             }
         )
     }
 }
 
-private fun currentEqName(
-    modeIndex: Int,
-    builtIns: List<EqPreset>,
-    customs: List<EqPreset>,
-    activePresetId: String?
-): String {
-    if (activePresetId != null) {
-        builtIns.firstOrNull { it.id == activePresetId }?.let { return it.name }
-        customs.firstOrNull { it.id == activePresetId }?.let { return it.name }
-        if (activePresetId == "custom") return "Custom"
-    }
-    return builtIns.firstOrNull { it.modeIndex == modeIndex }?.name ?: "Custom"
-}
-
 @Composable
-private fun PresetPill(
+private fun PresetChip(
     label: String,
     selected: Boolean,
     onClick: () -> Unit
 ) {
+    val colors = AppTheme.colors
     Surface(
         shape = RoundedCornerShape(999.dp),
-        color = if (selected) OraimoLime else SurfaceElevated,
-        border = BorderStroke(1.dp, if (selected) OraimoLime else HairlineBorder),
+        color = if (selected) colors.accent else colors.surface,
         modifier = Modifier
-            .height(40.dp)
+            .height(38.dp)
             .clip(RoundedCornerShape(999.dp))
             .clickable(onClick = onClick)
     ) {
@@ -417,7 +335,7 @@ private fun PresetPill(
             Text(
                 text = label,
                 style = MaterialTheme.typography.labelLarge,
-                color = if (selected) OnLimeInk else InkPrimary
+                color = if (selected) colors.onAccent else colors.inkPrimary
             )
         }
     }
@@ -428,11 +346,12 @@ fun EqResponseCurveCanvas(
     bands: List<Int>,
     modifier: Modifier = Modifier
 ) {
+    val colors = AppTheme.colors
     val safeBands = if (bands.size >= 2) bands else listOf(0, 0, 0, 0, 0, 0, 0)
     val animatedBands = safeBands.mapIndexed { idx, db ->
         val animated by animateFloatAsState(
             targetValue = db.coerceIn(-10, 10).toFloat(),
-            animationSpec = tween(durationMillis = 220, easing = FastOutSlowInEasing),
+            animationSpec = tween(durationMillis = 200, easing = FastOutSlowInEasing),
             label = "eq_band_$idx"
         )
         animated
@@ -440,37 +359,21 @@ fun EqResponseCurveCanvas(
     Canvas(modifier = modifier) {
         val w = size.width
         val h = size.height
-        val padY = 14.dp.toPx()
+        val padY = 10.dp.toPx()
         val usableH = h - padY * 2f
         val midY = h / 2f
 
-        // Subtle reference gridlines (+10, 0, -10)
         drawLine(
-            color = HairlineBorder.copy(alpha = 0.55f),
-            start = Offset(0f, padY),
-            end = Offset(w, padY),
-            strokeWidth = 1.dp.toPx()
-        )
-        drawLine(
-            color = HairlineBorder,
+            color = colors.divider,
             start = Offset(0f, midY),
             end = Offset(w, midY),
-            strokeWidth = 1.dp.toPx()
-        )
-        drawLine(
-            color = HairlineBorder.copy(alpha = 0.55f),
-            start = Offset(0f, h - padY),
-            end = Offset(w, h - padY),
             strokeWidth = 1.dp.toPx()
         )
 
         val stepX = w / (animatedBands.size - 1).coerceAtLeast(1)
         val points = animatedBands.mapIndexed { i, db ->
             val norm = (db + 10f) / 20f
-            Offset(
-                x = i * stepX,
-                y = padY + (1f - norm) * usableH
-            )
+            Offset(i * stepX, padY + (1f - norm) * usableH)
         }
 
         val curvePath = Path().apply {
@@ -493,7 +396,7 @@ fun EqResponseCurveCanvas(
         drawPath(
             path = fillPath,
             brush = Brush.verticalGradient(
-                colors = listOf(OraimoLime.copy(alpha = 0.24f), Color.Transparent),
+                colors = listOf(colors.accent.copy(alpha = 0.18f), Color.Transparent),
                 startY = padY,
                 endY = h
             )
@@ -501,13 +404,13 @@ fun EqResponseCurveCanvas(
 
         drawPath(
             path = curvePath,
-            color = OraimoLime,
-            style = Stroke(width = 2.5.dp.toPx(), cap = StrokeCap.Round)
+            color = colors.accent,
+            style = Stroke(width = 2.2.dp.toPx(), cap = StrokeCap.Round)
         )
 
         points.forEach { pt ->
-            drawCircle(color = CanvasDark, radius = 4.5.dp.toPx(), center = pt)
-            drawCircle(color = OraimoLime, radius = 3.dp.toPx(), center = pt)
+            drawCircle(color = colors.surface, radius = 4.dp.toPx(), center = pt)
+            drawCircle(color = colors.accent, radius = 2.5.dp.toPx(), center = pt)
         }
     }
 }

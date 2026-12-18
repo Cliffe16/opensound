@@ -1,29 +1,65 @@
 package com.opensound.oraimo.ui.theme
 
+import androidx.compose.runtime.Immutable
+import androidx.compose.runtime.staticCompositionLocalOf
 import androidx.compose.ui.graphics.Color
 
-// Deep obsidian studio canvas tuned so studio product renders blend seamlessly
-val CanvasDark = Color(0xFF0B0E13)
-val SurfaceCard = Color(0xFF141821)
-val SurfaceElevated = Color(0xFF1B212E)
-val SurfaceSoft = Color(0xFF222938)
-val HairlineBorder = Color(0xFF252D3D)
+@Immutable
+data class OpenSoundPalette(
+    val isDark: Boolean,
+    val canvas: Color,
+    val surface: Color,
+    val surfaceSubtle: Color,
+    val divider: Color,
+    val inkPrimary: Color,
+    val inkSecondary: Color,
+    val inkMuted: Color,
+    val accent: Color,
+    val accentSoft: Color,
+    val onAccent: Color,
+    val warning: Color,
+    val warningSoft: Color,
+    val danger: Color,
+    val dangerSoft: Color,
+    val artworkBackdrop: Color
+)
 
-// Signature Oraimo electric lime — disciplined accent for active states & primary actions
-val OraimoLime = Color(0xFF84F033)
-val OraimoLimeSoft = Color(0x2284F033)
-val OraimoLimeDim = Color(0xFF5FB81E)
-val OnLimeInk = Color(0xFF0A1205)
+val LightPalette = OpenSoundPalette(
+    isDark = false,
+    canvas = Color(0xFFF6F7F9),
+    surface = Color(0xFFFFFFFF),
+    surfaceSubtle = Color(0xFFEDEFF3),
+    divider = Color(0xFFE3E6EC),
+    inkPrimary = Color(0xFF14171C),
+    inkSecondary = Color(0xFF5D6572),
+    inkMuted = Color(0xFF8891A0),
+    accent = Color(0xFF287D49),
+    accentSoft = Color(0xFFE6F4EB),
+    onAccent = Color(0xFFFFFFFF),
+    warning = Color(0xFFB7791F),
+    warningSoft = Color(0xFFFEF3DC),
+    danger = Color(0xFFC53030),
+    dangerSoft = Color(0xFFFDECEC),
+    artworkBackdrop = Color(0xFF101319)
+)
 
-// High-contrast readable text tokens (>= 4.5:1 on CanvasDark & SurfaceCard)
-val InkPrimary = Color(0xFFF3F6FA)
-val InkSecondary = Color(0xFFA0ABBD)
-val InkMuted = Color(0xFF7D889B)
+val DarkPalette = OpenSoundPalette(
+    isDark = true,
+    canvas = Color(0xFF111317),
+    surface = Color(0xFF1A1D23),
+    surfaceSubtle = Color(0xFF242830),
+    divider = Color(0xFF2A2F39),
+    inkPrimary = Color(0xFFF1F3F6),
+    inkSecondary = Color(0xFF9AA2AE),
+    inkMuted = Color(0xFF6E7684),
+    accent = Color(0xFF4CA96E),
+    accentSoft = Color(0xFF1D3025),
+    onAccent = Color(0xFF0A140E),
+    warning = Color(0xFFE0A43B),
+    warningSoft = Color(0xFF2C2416),
+    danger = Color(0xFFE56B6B),
+    dangerSoft = Color(0xFF2E1C1E),
+    artworkBackdrop = Color(0xFF0D1015)
+)
 
-// Semantic feedback tokens
-val StatusReady = Color(0xFF84F033)
-val StatusAmber = Color(0xFFF5B642)
-val StatusAmberSoft = Color(0x26F5B642)
-val StatusDanger = Color(0xFFFF6B6B)
-val StatusDangerSoft = Color(0x26FF6B6B)
-val StatusInfo = Color(0xFF63B3FF)
+val LocalOpenSoundPalette = staticCompositionLocalOf { LightPalette }

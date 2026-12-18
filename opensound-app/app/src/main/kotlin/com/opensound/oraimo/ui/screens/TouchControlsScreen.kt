@@ -1,6 +1,5 @@
 package com.opensound.oraimo.ui.screens
 
-import androidx.compose.foundation.BorderStroke
 import androidx.compose.foundation.background
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.*
@@ -16,11 +15,12 @@ import androidx.compose.runtime.*
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
+import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.dp
 import com.opensound.oraimo.protocol.*
 import com.opensound.oraimo.ui.components.EarbudSideIcon
-import com.opensound.oraimo.ui.theme.*
+import com.opensound.oraimo.ui.theme.AppTheme
 
 @OptIn(ExperimentalMaterial3Api::class)
 @Composable
@@ -30,6 +30,7 @@ fun TouchControlsScreen(
     onUpdateGesture: (EarSide, TapAction, KeyFunction) -> Unit,
     onApplyQuickPreset: (EarSide, String) -> Unit
 ) {
+    val colors = AppTheme.colors
     var selectedSide by remember { mutableStateOf(EarSide.LEFT) }
     var editingAction by remember { mutableStateOf<TapAction?>(null) }
 
@@ -57,19 +58,19 @@ fun TouchControlsScreen(
     }
 
     Scaffold(
-        containerColor = CanvasDark,
+        containerColor = colors.canvas,
         topBar = {
             TopAppBar(
                 colors = TopAppBarDefaults.topAppBarColors(
-                    containerColor = CanvasDark,
-                    titleContentColor = InkPrimary
+                    containerColor = colors.canvas,
+                    titleContentColor = colors.inkPrimary
                 ),
                 navigationIcon = {
                     IconButton(onClick = onBack, modifier = Modifier.size(48.dp)) {
                         Icon(
                             imageVector = Icons.AutoMirrored.Rounded.ArrowBack,
                             contentDescription = "Back",
-                            tint = InkPrimary
+                            tint = colors.inkPrimary
                         )
                     }
                 },
@@ -77,7 +78,7 @@ fun TouchControlsScreen(
                     Text(
                         text = "Touch controls",
                         style = MaterialTheme.typography.titleLarge,
-                        color = InkPrimary
+                        color = colors.inkPrimary
                     )
                 }
             )
@@ -88,87 +89,52 @@ fun TouchControlsScreen(
                 .fillMaxSize()
                 .padding(padding)
                 .verticalScroll(rememberScrollState())
-                .padding(horizontal = 20.dp, vertical = 8.dp),
-            verticalArrangement = Arrangement.spacedBy(20.dp)
+                .padding(horizontal = 16.dp, vertical = 8.dp),
+            verticalArrangement = Arrangement.spacedBy(16.dp)
         ) {
-            // Left / Right segmented switcher
             Surface(
-                shape = RoundedCornerShape(18.dp),
-                color = SurfaceCard,
-                border = BorderStroke(1.dp, HairlineBorder),
+                shape = RoundedCornerShape(14.dp),
+                color = colors.surface,
                 modifier = Modifier.fillMaxWidth()
             ) {
                 Row(
                     modifier = Modifier
                         .fillMaxWidth()
-                        .padding(5.dp),
-                    horizontalArrangement = Arrangement.spacedBy(6.dp)
+                        .padding(4.dp),
+                    horizontalArrangement = Arrangement.spacedBy(4.dp)
                 ) {
                     listOf(EarSide.LEFT, EarSide.RIGHT).forEach { side ->
                         val active = selectedSide == side
                         Row(
                             modifier = Modifier
                                 .weight(1f)
-                                .height(48.dp)
-                                .clip(RoundedCornerShape(14.dp))
-                                .background(if (active) OraimoLime else SurfaceCard)
+                                .height(44.dp)
+                                .clip(RoundedCornerShape(10.dp))
+                                .background(if (active) colors.accent else Color.Transparent)
                                 .clickable { selectedSide = side },
                             horizontalArrangement = Arrangement.Center,
                             verticalAlignment = Alignment.CenterVertically
                         ) {
                             EarbudSideIcon(
                                 isLeft = side == EarSide.LEFT,
-                                tint = if (active) OnLimeInk else InkSecondary,
+                                tint = if (active) colors.onAccent else colors.inkSecondary,
                                 isOpenEar = state.profile.formFactor == DeviceFormFactor.OPEN_EAR,
-                                modifier = Modifier.size(20.dp)
+                                modifier = Modifier.size(18.dp)
                             )
                             Spacer(modifier = Modifier.width(8.dp))
                             Text(
-                                text = "${side.label} earbud",
+                                text = side.label,
                                 style = MaterialTheme.typography.labelLarge,
-                                color = if (active) OnLimeInk else InkSecondary
+                                color = if (active) colors.onAccent else colors.inkSecondary
                             )
                         }
                     }
                 }
             }
 
-            // Quick setups
-            Column(verticalArrangement = Arrangement.spacedBy(10.dp)) {
-                Text(
-                    text = "Quick setup",
-                    style = MaterialTheme.typography.titleSmall,
-                    color = InkSecondary
-                )
-                Row(
-                    modifier = Modifier.fillMaxWidth(),
-                    horizontalArrangement = Arrangement.spacedBy(10.dp)
-                ) {
-                    listOf(
-                        "music" to "Music",
-                        "volume" to "Volume",
-                        "off" to "Turn off"
-                    ).forEach { (key, label) ->
-                        OutlinedButton(
-                            onClick = { onApplyQuickPreset(selectedSide, key) },
-                            shape = RoundedCornerShape(14.dp),
-                            border = BorderStroke(1.dp, HairlineBorder),
-                            modifier = Modifier
-                                .weight(1f)
-                                .height(44.dp),
-                            contentPadding = PaddingValues(horizontal = 8.dp)
-                        ) {
-                            Text(label, color = InkPrimary, style = MaterialTheme.typography.labelLarge)
-                        }
-                    }
-                }
-            }
-
-            // Gesture rows
             Surface(
-                shape = RoundedCornerShape(22.dp),
-                color = SurfaceCard,
-                border = BorderStroke(1.dp, HairlineBorder),
+                shape = RoundedCornerShape(18.dp),
+                color = colors.surface,
                 modifier = Modifier.fillMaxWidth()
             ) {
                 Column(modifier = Modifier.fillMaxWidth()) {
@@ -181,35 +147,56 @@ fun TouchControlsScreen(
                             modifier = Modifier
                                 .fillMaxWidth()
                                 .clickable { editingAction = action }
-                                .padding(horizontal = 18.dp, vertical = 16.dp),
+                                .padding(horizontal = 16.dp, vertical = 16.dp),
                             verticalAlignment = Alignment.CenterVertically,
                             horizontalArrangement = Arrangement.SpaceBetween
                         ) {
                             Text(
                                 text = action.label,
                                 style = MaterialTheme.typography.titleMedium,
-                                color = InkPrimary
+                                color = colors.inkPrimary
                             )
                             Row(verticalAlignment = Alignment.CenterVertically) {
                                 Text(
                                     text = currentFn.label,
                                     style = MaterialTheme.typography.bodyMedium,
-                                    color = if (currentFn == KeyFunction.NONE) InkMuted else OraimoLime
+                                    color = if (currentFn == KeyFunction.NONE) colors.inkMuted else colors.inkSecondary
                                 )
-                                Spacer(modifier = Modifier.width(6.dp))
+                                Spacer(modifier = Modifier.width(4.dp))
                                 Icon(
                                     imageVector = Icons.Rounded.ChevronRight,
                                     contentDescription = null,
-                                    tint = InkMuted
+                                    tint = colors.inkMuted
                                 )
                             }
                         }
 
                         if (idx < availableActions.lastIndex) {
                             HorizontalDivider(
-                                color = HairlineBorder,
-                                modifier = Modifier.padding(horizontal = 18.dp)
+                                color = colors.divider,
+                                modifier = Modifier.padding(horizontal = 16.dp)
                             )
+                        }
+                    }
+                }
+            }
+
+            Row(
+                modifier = Modifier.fillMaxWidth(),
+                horizontalArrangement = Arrangement.spacedBy(8.dp)
+            ) {
+                listOf("music" to "Music", "volume" to "Volume", "off" to "Off").forEach { (key, label) ->
+                    Surface(
+                        shape = RoundedCornerShape(12.dp),
+                        color = colors.surface,
+                        modifier = Modifier
+                            .weight(1f)
+                            .height(42.dp)
+                            .clip(RoundedCornerShape(12.dp))
+                            .clickable { onApplyQuickPreset(selectedSide, key) }
+                    ) {
+                        Box(contentAlignment = Alignment.Center) {
+                            Text(label, style = MaterialTheme.typography.labelLarge, color = colors.inkSecondary)
                         }
                     }
                 }
@@ -225,52 +212,52 @@ fun TouchControlsScreen(
 
         ModalBottomSheet(
             onDismissRequest = { editingAction = null },
-            containerColor = SurfaceCard,
-            dragHandle = { BottomSheetDefaults.DragHandle(color = HairlineBorder) }
+            containerColor = colors.surface,
+            dragHandle = { BottomSheetDefaults.DragHandle(color = colors.divider) }
         ) {
             Column(
                 modifier = Modifier
                     .fillMaxWidth()
                     .navigationBarsPadding()
-                    .padding(horizontal = 20.dp, vertical = 6.dp)
+                    .padding(horizontal = 16.dp, vertical = 4.dp)
             ) {
                 Text(
-                    text = "${selectedSide.label} earbud — ${actionToEdit.label.lowercase()}",
+                    text = "${selectedSide.label}: ${actionToEdit.label}",
                     style = MaterialTheme.typography.titleLarge,
-                    color = InkPrimary,
-                    modifier = Modifier.padding(bottom = 12.dp)
+                    color = colors.inkPrimary,
+                    modifier = Modifier.padding(horizontal = 8.dp, vertical = 8.dp)
                 )
                 availableFunctions.forEach { fn ->
                     val selected = fn == currentFn
                     Row(
                         modifier = Modifier
                             .fillMaxWidth()
-                            .clip(RoundedCornerShape(14.dp))
-                            .background(if (selected) OraimoLimeSoft else CanvasDark.copy(alpha = 0f))
+                            .clip(RoundedCornerShape(12.dp))
+                            .background(if (selected) colors.accentSoft else Color.Transparent)
                             .clickable {
                                 onUpdateGesture(selectedSide, actionToEdit, fn)
                                 editingAction = null
                             }
-                            .padding(horizontal = 14.dp, vertical = 14.dp),
+                            .padding(horizontal = 12.dp, vertical = 14.dp),
                         verticalAlignment = Alignment.CenterVertically,
                         horizontalArrangement = Arrangement.SpaceBetween
                     ) {
                         Text(
                             text = fn.label,
                             style = MaterialTheme.typography.bodyLarge,
-                            fontWeight = if (selected) FontWeight.SemiBold else FontWeight.Normal,
-                            color = if (selected) OraimoLime else InkPrimary
+                            fontWeight = if (selected) FontWeight.Medium else FontWeight.Normal,
+                            color = if (selected) colors.accent else colors.inkPrimary
                         )
                         if (selected) {
                             Icon(
                                 imageVector = Icons.Rounded.Check,
                                 contentDescription = null,
-                                tint = OraimoLime
+                                tint = colors.accent
                             )
                         }
                     }
                 }
-                Spacer(modifier = Modifier.height(16.dp))
+                Spacer(modifier = Modifier.height(14.dp))
             }
         }
     }

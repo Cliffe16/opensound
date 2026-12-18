@@ -1,0 +1,62 @@
+<?xml version="1.0" encoding="utf-8"?>
+<vector xmlns:android="http://schemas.android.com/apk/res/android"
+    xmlns:aapt="http://schemas.android.com/aapt"
+    android:width="108dp"
+    android:height="108dp"
+    android:viewportWidth="108"
+    android:viewportHeight="108">
+
+    <!-- Subtle inner ring depth shadow -->
+    <path
+        android:fillColor="#00000000"
+        android:pathData="M54,28 A26,26 0 1,1 53.99,28 Z"
+        android:strokeWidth="6.4"
+        android:strokeColor="#22000000" />
+
+    <!-- OpenSound iconic open-aperture acoustic ring (open gap at top-right) -->
+    <path
+        android:fillColor="#00000000"
+        android:pathData="M67.2,31.6 A26,26 0 1,0 76.5,41.0"
+        android:strokeWidth="5.4"
+        android:strokeLineCap="round">
+        <aapt:attr name="android:strokeColor">
+            <gradient
+                android:startX="28"
+                android:startY="28"
+                android:endX="80"
+                android:endY="80"
+                android:type="linear">
+                <item android:color="#A6FF59" android:offset="0.0" />
+                <item android:color="#84F033" android:offset="0.55" />
+                <item android:color="#5BC718" android:offset="1.0" />
+            </gradient>
+        </aapt:attr>
+    </path>
+
+    <!-- Acoustic pulse dot accent in the ring aperture -->
+    <path
+        android:fillColor="#A6FF59"
+        android:pathData="M73.5,34.5m-3.2,0a3.2,3.2 0,1 1,6.4 0a3.2,3.2 0,1 1,-6.4 0" />
+
+    <!-- Three balanced minimalist soundwave bars centered inside the ring -->
+    <path
+        android:fillColor="#00000000"
+        android:pathData="M43.5,47.5 L43.5,60.5"
+        android:strokeWidth="4.6"
+        android:strokeColor="#F3F6FA"
+        android:strokeLineCap="round" />
+
+    <path
+        android:fillColor="#00000000"
+        android:pathData="M54,41.5 L54,66.5"
+        android:strokeWidth="4.8"
+        android:strokeColor="#84F033"
+        android:strokeLineCap="round" />
+
+    <path
+        android:fillColor="#00000000"
+        android:pathData="M64.5,47.5 L64.5,60.5"
+        android:strokeWidth="4.6"
+        android:strokeColor="#F3F6FA"
+        android:strokeLineCap="round" />
+</vector>

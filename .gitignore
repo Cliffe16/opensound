@@ -1,0 +1,27 @@
+# Reverse-engineering scratch, APKs, and decompiled output (NEVER commit)
+.re_work/
+
+# Local Android SDK & Gradle caches
+.android-sdk/
+.android-home/
+.gradle/
+opensound-app/.gradle/
+opensound-app/.kotlin/
+
+# IDE & OS metadata
+.idea/
+*.iml
+.DS_Store
+Thumbs.db
+
+# Android build outputs & local config
+local.properties
+opensound-app/local.properties
+build/
+app/build/
+opensound-app/build/
+opensound-app/app/build/
+*.apk
+*.aab
+.cxx/
+captures/

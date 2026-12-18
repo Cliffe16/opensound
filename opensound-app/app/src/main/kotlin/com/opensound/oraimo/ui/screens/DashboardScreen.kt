@@ -51,7 +51,8 @@ private enum class DashboardRoute {
     HOME,
     EQUALIZER,
     SETTINGS,
-    TOUCH_CONTROLS
+    TOUCH_CONTROLS,
+    DUAL_DEVICE
 }
 
 @OptIn(ExperimentalMaterial3Api::class)
@@ -85,7 +86,6 @@ fun DashboardScreen(
     onStopFinderChime: () -> Unit
 ) {
     var route by remember { mutableStateOf(DashboardRoute.HOME) }
-    var showDualDeviceSheet by remember { mutableStateOf(false) }
     var showFindSheet by remember { mutableStateOf(false) }
     var showRenameDialog by remember { mutableStateOf(false) }
 
@@ -93,7 +93,7 @@ fun DashboardScreen(
 
     BackHandler(enabled = route != DashboardRoute.HOME) {
         route = when (route) {
-            DashboardRoute.TOUCH_CONTROLS -> DashboardRoute.SETTINGS
+            DashboardRoute.TOUCH_CONTROLS, DashboardRoute.DUAL_DEVICE -> DashboardRoute.SETTINGS
             else -> DashboardRoute.HOME
         }
     }
@@ -144,8 +144,8 @@ fun DashboardScreen(
                     onBack = { route = DashboardRoute.HOME },
                     onOpenTouchControls = { route = DashboardRoute.TOUCH_CONTROLS },
                     onOpenDualDevice = {
-                        if (state.features.dualDeviceList) onRefreshDualDevices()
-                        showDualDeviceSheet = true
+                        onRefreshDualDevices()
+                        route = DashboardRoute.DUAL_DEVICE
                     },
                     onOpenFindEarbuds = { showFindSheet = true },
                     onOpenRename = { showRenameDialog = true },
@@ -177,22 +177,21 @@ fun DashboardScreen(
                     onApplyQuickPreset = onApplyQuickPreset
                 )
             }
+            DashboardRoute.DUAL_DEVICE -> {
+                DualDeviceScreen(
+                    state = state,
+                    onBack = { route = DashboardRoute.SETTINGS },
+                    onToggle = {
+                        haptics.performHapticFeedback(HapticFeedbackType.TextHandleMove)
+                        onSetDualDevice(it)
+                    },
+                    onRefreshList = onRefreshDualDevices,
+                    onConnect = onConnectDualDevice,
+                    onDisconnect = onDisconnectDualDevice,
+                    onRemove = onRemoveDualDevice
+                )
+            }
         }
-    }
-
-    if (showDualDeviceSheet) {
-        DualDeviceBottomSheet(
-            state = state,
-            onDismiss = { showDualDeviceSheet = false },
-            onToggle = {
-                haptics.performHapticFeedback(HapticFeedbackType.TextHandleMove)
-                onSetDualDevice(it)
-            },
-            onRefreshList = onRefreshDualDevices,
-            onConnect = onConnectDualDevice,
-            onDisconnect = onDisconnectDualDevice,
-            onRemove = onRemoveDualDevice
-        )
     }
 
     if (showFindSheet) {
@@ -813,13 +812,13 @@ private fun SettingsDivider() {
     )
 }
 
-// ── Dual-Device Bottom Sheet ─────────────────────────────────────
+// ── Dual-Device Screen (Connected Devices & Multipoint) ──────────
 
 @OptIn(ExperimentalMaterial3Api::class)
 @Composable
-private fun DualDeviceBottomSheet(
+private fun DualDeviceScreen(
     state: DeviceState,
-    onDismiss: () -> Unit,
+    onBack: () -> Unit,
     onToggle: (Boolean) -> Unit,
     onRefreshList: () -> Unit,
     onConnect: (String) -> Unit,
@@ -827,121 +826,188 @@ private fun DualDeviceBottomSheet(
     onRemove: (String) -> Unit
 ) {
     val colors = AppTheme.colors
-    ModalBottomSheet(
-        onDismissRequest = onDismiss,
-        containerColor = colors.surface,
-        dragHandle = { BottomSheetDefaults.DragHandle(color = colors.divider) }
-    ) {
+    val hasHostList = state.features.dualDeviceList || state.dualDevices.isNotEmpty()
+
+    Scaffold(
+        containerColor = colors.canvas,
+        topBar = {
+            TopAppBar(
+                colors = TopAppBarDefaults.topAppBarColors(
+                    containerColor = colors.canvas,
+                    titleContentColor = colors.inkPrimary
+                ),
+                navigationIcon = {
+                    IconButton(onClick = onBack, modifier = Modifier.size(48.dp)) {
+                        Icon(
+                            imageVector = Icons.AutoMirrored.Rounded.ArrowBack,
+                            contentDescription = "Back",
+                            tint = colors.inkPrimary
+                        )
+                    }
+                },
+                title = {
+                    Text(
+                        text = "Dual-device",
+                        style = MaterialTheme.typography.titleLarge,
+                        color = colors.inkPrimary
+                    )
+                },
+                actions = {
+                    IconButton(onClick = onRefreshList, modifier = Modifier.size(48.dp)) {
+                        Icon(
+                            imageVector = Icons.Rounded.Refresh,
+                            contentDescription = "Refresh",
+                            tint = colors.inkPrimary
+                        )
+                    }
+                }
+            )
+        }
+    ) { padding ->
         Column(
             modifier = Modifier
-                .fillMaxWidth()
-                .navigationBarsPadding()
+                .fillMaxSize()
+                .padding(padding)
                 .verticalScroll(rememberScrollState())
-                .padding(horizontal = 20.dp, vertical = 4.dp),
-            verticalArrangement = Arrangement.spacedBy(14.dp)
+                .padding(horizontal = 16.dp, vertical = 8.dp),
+            verticalArrangement = Arrangement.spacedBy(16.dp)
         ) {
-            Row(
-                modifier = Modifier.fillMaxWidth(),
-                verticalAlignment = Alignment.CenterVertically,
-                horizontalArrangement = Arrangement.SpaceBetween
+            // Master toggle
+            Surface(
+                shape = RoundedCornerShape(18.dp),
+                color = colors.surface,
+                modifier = Modifier.fillMaxWidth()
             ) {
-                Text(
-                    text = "Dual-device",
-                    style = MaterialTheme.typography.titleLarge,
-                    color = colors.inkPrimary
-                )
-                Switch(
+                SettingsToggleRow(
+                    title = "Dual-device",
                     checked = state.dualDeviceEnabled,
-                    onCheckedChange = onToggle,
-                    colors = SwitchDefaults.colors(
-                        checkedThumbColor = colors.onAccent,
-                        checkedTrackColor = colors.accent,
-                        uncheckedThumbColor = colors.inkSecondary,
-                        uncheckedTrackColor = colors.surfaceSubtle,
-                        uncheckedBorderColor = colors.divider
-                    )
+                    onCheckedChange = onToggle
                 )
             }
 
             Text(
-                text = "Turn this on with both earbuds out of the case, then connect your laptop or second phone in its Bluetooth settings. Use Stereo (A2DP) on your computer so audio switches back automatically when you pause.",
-                style = MaterialTheme.typography.bodyMedium,
-                color = colors.inkSecondary
+                text = "Connect up to 2 devices at once. Turn this on with both earbuds out of the case, then pair your laptop or second phone in its Bluetooth settings.",
+                style = MaterialTheme.typography.bodySmall,
+                color = colors.inkSecondary,
+                modifier = Modifier.padding(horizontal = 4.dp)
             )
 
-            if (state.features.dualDeviceList) {
-                Row(
-                    modifier = Modifier.fillMaxWidth(),
-                    verticalAlignment = Alignment.CenterVertically,
-                    horizontalArrangement = Arrangement.SpaceBetween
-                ) {
-                    Text(
-                        text = "Paired devices",
-                        style = MaterialTheme.typography.titleSmall,
-                        color = colors.inkSecondary
-                    )
-                    TextButton(onClick = onRefreshList) {
-                        Text("Refresh", color = colors.accent)
-                    }
-                }
-                if (state.dualDevices.isEmpty()) {
-                    Text(
-                        text = "No second device paired.",
-                        style = MaterialTheme.typography.bodyMedium,
-                        color = colors.inkMuted
-                    )
-                } else {
-                    state.dualDevices.forEach { dev ->
+            // Connected devices section
+            Text(
+                text = "Connected devices",
+                style = MaterialTheme.typography.titleSmall,
+                color = colors.inkSecondary,
+                modifier = Modifier.padding(start = 4.dp, top = 4.dp)
+            )
+
+            Surface(
+                shape = RoundedCornerShape(18.dp),
+                color = colors.surface,
+                modifier = Modifier.fillMaxWidth()
+            ) {
+                Column(modifier = Modifier.fillMaxWidth()) {
+                    if (state.dualDevices.isNotEmpty()) {
+                        state.dualDevices.forEachIndexed { idx, dev ->
+                            Row(
+                                modifier = Modifier
+                                    .fillMaxWidth()
+                                    .padding(horizontal = 16.dp, vertical = 14.dp),
+                                verticalAlignment = Alignment.CenterVertically
+                            ) {
+                                Icon(
+                                    imageVector = if (dev.isThisPhone) Icons.Rounded.Smartphone else Icons.Rounded.Laptop,
+                                    contentDescription = null,
+                                    tint = if (dev.connected) colors.accent else colors.inkSecondary
+                                )
+                                Spacer(modifier = Modifier.width(12.dp))
+                                Column(modifier = Modifier.weight(1f)) {
+                                    Text(
+                                        text = if (dev.isThisPhone) "${dev.name} (This phone)" else dev.name,
+                                        style = MaterialTheme.typography.bodyLarge,
+                                        color = colors.inkPrimary,
+                                        maxLines = 1,
+                                        overflow = TextOverflow.Ellipsis
+                                    )
+                                    Text(
+                                        text = if (dev.connected) "Connected" else "Paired",
+                                        style = MaterialTheme.typography.bodySmall,
+                                        color = if (dev.connected) colors.accent else colors.inkMuted
+                                    )
+                                }
+                                if (!dev.isThisPhone) {
+                                    TextButton(
+                                        onClick = {
+                                            if (dev.connected) onDisconnect(dev.mac) else onConnect(dev.mac)
+                                        }
+                                    ) {
+                                        Text(
+                                            text = if (dev.connected) "Disconnect" else "Connect",
+                                            color = colors.accent
+                                        )
+                                    }
+                                    IconButton(onClick = { onRemove(dev.mac) }) {
+                                        Icon(
+                                            imageVector = Icons.Rounded.DeleteOutline,
+                                            contentDescription = "Forget",
+                                            tint = colors.danger
+                                        )
+                                    }
+                                }
+                            }
+                            if (idx < state.dualDevices.lastIndex) {
+                                SettingsDivider()
+                            }
+                        }
+                    } else {
+                        // Show this phone's live link + honest status for the second slot
                         Row(
                             modifier = Modifier
                                 .fillMaxWidth()
-                                .clip(RoundedCornerShape(12.dp))
-                                .background(colors.surfaceSubtle)
-                                .padding(horizontal = 14.dp, vertical = 10.dp),
+                                .padding(horizontal = 16.dp, vertical = 14.dp),
                             verticalAlignment = Alignment.CenterVertically
                         ) {
                             Icon(
-                                imageVector = if (dev.isThisPhone) Icons.Rounded.Smartphone else Icons.Rounded.Laptop,
+                                imageVector = Icons.Rounded.Smartphone,
                                 contentDescription = null,
-                                tint = if (dev.connected) colors.accent else colors.inkSecondary
+                                tint = colors.accent
                             )
                             Spacer(modifier = Modifier.width(12.dp))
                             Column(modifier = Modifier.weight(1f)) {
                                 Text(
-                                    text = if (dev.isThisPhone) "${dev.name} (This phone)" else dev.name,
-                                    style = MaterialTheme.typography.titleSmall,
-                                    color = colors.inkPrimary,
-                                    maxLines = 1,
-                                    overflow = TextOverflow.Ellipsis
+                                    text = "This phone",
+                                    style = MaterialTheme.typography.bodyLarge,
+                                    color = colors.inkPrimary
                                 )
                                 Text(
-                                    text = if (dev.connected) "Connected" else "Paired",
+                                    text = if (state.isAudioConnected) "Connected" else "Settings linked",
                                     style = MaterialTheme.typography.bodySmall,
-                                    color = if (dev.connected) colors.accent else colors.inkMuted
+                                    color = colors.accent
                                 )
                             }
-                            if (!dev.isThisPhone) {
-                                TextButton(
-                                    onClick = {
-                                        if (dev.connected) onDisconnect(dev.mac) else onConnect(dev.mac)
-                                    }
-                                ) {
-                                    Text(if (dev.connected) "Disconnect" else "Connect", color = colors.accent)
-                                }
-                                IconButton(onClick = { onRemove(dev.mac) }) {
-                                    Icon(
-                                        imageVector = Icons.Rounded.DeleteOutline,
-                                        contentDescription = "Forget",
-                                        tint = colors.danger
-                                    )
-                                }
-                            }
+                        }
+
+                        if (!hasHostList) {
+                            SettingsDivider()
+                            Text(
+                                text = "This model supports 2 devices at once, but its firmware does not report the second device's name to the phone. Manage the second device from its own Bluetooth settings.",
+                                style = MaterialTheme.typography.bodySmall,
+                                color = colors.inkSecondary,
+                                modifier = Modifier.padding(horizontal = 16.dp, vertical = 14.dp)
+                            )
+                        } else {
+                            SettingsDivider()
+                            Text(
+                                text = "No second device reported yet. Pair another device or tap Refresh.",
+                                style = MaterialTheme.typography.bodySmall,
+                                color = colors.inkSecondary,
+                                modifier = Modifier.padding(horizontal = 16.dp, vertical = 14.dp)
+                            )
                         }
                     }
                 }
             }
 
-            Spacer(modifier = Modifier.height(14.dp))
+            Spacer(modifier = Modifier.height(16.dp))
         }
     }
 }

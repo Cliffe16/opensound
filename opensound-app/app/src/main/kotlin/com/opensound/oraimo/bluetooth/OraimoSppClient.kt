@@ -374,7 +374,7 @@ class OraimoSppClient(
         _state.update { it.copy(dualDeviceEnabled = enabled) }
         scope.launch {
             sendFrame(RcspCodec.buildCustomToggle(nextSn(), OraimoCustomCmd.DUAL_DEVICE_SWITCH, enabled))
-            if (enabled && _state.value.features.dualDeviceList) {
+            if (enabled) {
                 delay(350)
                 sendFrame(RcspCodec.buildCustomQuery(nextSn(), OraimoCustomCmd.DUAL_DEVICE_INFO))
             }
@@ -382,7 +382,7 @@ class OraimoSppClient(
     }
 
     fun refreshDualDeviceList() {
-        if (!_state.value.features.dualDeviceList) return
+        if (!_state.value.features.dualDevice) return
         scope.launch {
             sendFrame(RcspCodec.buildCustomQuery(nextSn(), OraimoCustomCmd.DUAL_DEVICE_INFO))
         }

@@ -2,6 +2,12 @@
 
 Notable changes to OpenSound are listed here.
 
+## [0.3.1] - 2026-12-18
+
+### Added
+- Dedicated **Dual-device** screen under Settings showing the multipoint toggle and a **Connected devices** list.
+- Live `0x19` host list query whenever Dual-device is opened or enabled, displaying all connected and paired host devices (with Connect, Disconnect, and Forget controls) on models whose firmware reports them, and showing "This phone" plus a clear note on models whose firmware does not report the second host name.
+
 ## [0.3.0] - 2026-12-18
 
 ### Changed

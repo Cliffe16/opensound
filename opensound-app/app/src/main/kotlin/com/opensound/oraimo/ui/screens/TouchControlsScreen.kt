@@ -119,6 +119,7 @@ fun TouchControlsScreen(
                             EarbudSideIcon(
                                 isLeft = side == EarSide.LEFT,
                                 tint = if (active) OnLimeInk else InkSecondary,
+                                isOpenEar = state.profile.formFactor == DeviceFormFactor.OPEN_EAR,
                                 modifier = Modifier.size(20.dp)
                             )
                             Spacer(modifier = Modifier.width(8.dp))

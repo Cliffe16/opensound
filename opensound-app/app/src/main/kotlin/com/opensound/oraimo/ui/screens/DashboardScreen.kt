@@ -781,12 +781,20 @@ private fun HeroShowcaseSection(state: DeviceState) {
                     modifier = Modifier.fillMaxWidth(),
                     horizontalArrangement = Arrangement.spacedBy(10.dp)
                 ) {
+                    val isOpenEar = state.profile.formFactor == DeviceFormFactor.OPEN_EAR
                     if (battery.hasLeft) {
                         BatteryUnitPill(
                             label = "Left",
                             percent = battery.leftPercent,
                             charging = battery.leftCharging,
-                            icon = { EarbudSideIcon(isLeft = true, tint = InkPrimary, modifier = Modifier.size(20.dp)) },
+                            icon = {
+                                EarbudSideIcon(
+                                    isLeft = true,
+                                    tint = InkPrimary,
+                                    isOpenEar = isOpenEar,
+                                    modifier = Modifier.size(20.dp)
+                                )
+                            },
                             modifier = Modifier.weight(1f)
                         )
                     }
@@ -795,7 +803,14 @@ private fun HeroShowcaseSection(state: DeviceState) {
                             label = "Right",
                             percent = battery.rightPercent,
                             charging = battery.rightCharging,
-                            icon = { EarbudSideIcon(isLeft = false, tint = InkPrimary, modifier = Modifier.size(20.dp)) },
+                            icon = {
+                                EarbudSideIcon(
+                                    isLeft = false,
+                                    tint = InkPrimary,
+                                    isOpenEar = isOpenEar,
+                                    modifier = Modifier.size(20.dp)
+                                )
+                            },
                             modifier = Modifier.weight(1f)
                         )
                     }

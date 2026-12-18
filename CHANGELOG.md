@@ -6,6 +6,20 @@ The format follows [Keep a Changelog](https://keepachangelog.com/en/1.1.0/).
 
 ---
 
+## [0.2.1] - 2026-12-18
+
+### Added
+- **Dedicated `oraimo SpacePods` (`1059` / `105D`) Profile**: Separated SpacePods from SpaceBuds (`630`) with its own hardware capability profile (ANC + Transparency, Game Mode, Touch Controls, no Dual-Device) and distinct circular disc case artwork.
+- **Model-Accurate Hardware Renders (10 Visual Families)**:
+  - **OpenSnap N2 (`374`)**: Smoked-translucent rounded-squircle charging case with white dot-matrix `99%` battery display beside accurate pill-bar open-ear hook-cuff earbuds.
+  - **SpaceBuds (`630`) / SpacePods (`1059`)**: Circular sculpted disc case with concentric wave grooves beside stemmed earbuds.
+  - **SpaceBuds 2 / 2i / Fit (`631` / `620` / `6311`)**: Circular glossy smoked-glass dome disc case beside stemmed ANC earbuds.
+  - **SpaceBuds Neo / Neo+ / Air+ (`323` / `3231` / `3233`)**: Compact rounded case with smoked fluted translucent top lid over matte black base.
+  - **OpenSnap Air / N3 / 2**: Open-ear C-bridge clip-on render.
+- **Form-Factor-Aware Earbud Icons**: Battery pills and Touch Controls now render curved open-ear hook/cuff icons for OpenSnap models instead of generic stemmed earbud silhouettes.
+
+---
+
 ## [0.2.0] - 2026-12-18
 
 ### Added

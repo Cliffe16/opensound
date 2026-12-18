@@ -34,7 +34,11 @@ import com.opensound.oraimo.ui.theme.OraimoLime
 fun productDrawableRes(visualType: DeviceVisualType): Int = when (visualType) {
     DeviceVisualType.FREEPODS_3C -> R.drawable.device_freepods_3c
     DeviceVisualType.OPENSNAP_N2 -> R.drawable.device_opensnap_n2
+    DeviceVisualType.OPENSNAP_CLIP -> R.drawable.device_opensnap_clip
+    DeviceVisualType.SPACEPODS -> R.drawable.device_spacepods
     DeviceVisualType.SPACEBUDS -> R.drawable.device_spacebuds
+    DeviceVisualType.SPACEBUDS_2 -> R.drawable.device_spacebuds_2
+    DeviceVisualType.SPACEBUDS_NEO -> R.drawable.device_spacebuds_neo
     DeviceVisualType.HEADPHONES -> R.drawable.device_headphones
     DeviceVisualType.NECKBAND -> R.drawable.device_neckband
     DeviceVisualType.SPEAKER -> R.drawable.device_speaker
@@ -219,12 +223,14 @@ fun LiveAudioWaveBars(
 }
 
 /**
- * Crisp geometric silhouette icon for a Left or Right earbud.
+ * Crisp geometric silhouette icon for a Left or Right earbud, adapting to stemmed
+ * in-ear buds vs curved open-ear cuff/hook buds.
  */
 @Composable
 fun EarbudSideIcon(
     isLeft: Boolean,
     tint: Color = InkPrimary,
+    isOpenEar: Boolean = false,
     modifier: Modifier = Modifier.size(22.dp)
 ) {
     Canvas(modifier = modifier) {
@@ -232,28 +238,60 @@ fun EarbudSideIcon(
         val h = size.height
         val stroke = w * 0.095f
 
-        val headCenterX = if (isLeft) w * 0.44f else w * 0.56f
-        val tipCenterX = if (isLeft) w * 0.24f else w * 0.76f
-        val stemX = if (isLeft) w * 0.55f else w * 0.45f
+        if (isOpenEar) {
+            // Open-ear hook/cuff silhouette (curved arch + outer vertical bar + inner acoustic pad)
+            val barX = if (isLeft) w * 0.28f else w * 0.72f
+            val padX = if (isLeft) w * 0.68f else w * 0.32f
 
-        drawCircle(
-            color = tint,
-            radius = w * 0.22f,
-            center = Offset(headCenterX, h * 0.34f),
-            style = Stroke(width = stroke)
-        )
-        drawCircle(
-            color = tint,
-            radius = w * 0.09f,
-            center = Offset(tipCenterX, h * 0.34f)
-        )
-        drawLine(
-            color = tint,
-            start = Offset(stemX, h * 0.50f),
-            end = Offset(stemX, h * 0.86f),
-            strokeWidth = stroke * 1.15f,
-            cap = StrokeCap.Round
-        )
+            // Outer vertical pill bar
+            drawLine(
+                color = tint,
+                start = Offset(barX, h * 0.26f),
+                end = Offset(barX, h * 0.78f),
+                strokeWidth = stroke * 1.35f,
+                cap = StrokeCap.Round
+            )
+            // Top connecting arch
+            drawArc(
+                color = tint,
+                startAngle = 180f,
+                sweepAngle = 180f,
+                useCenter = false,
+                topLeft = Offset(w * 0.28f, h * 0.12f),
+                size = Size(w * 0.44f, h * 0.30f),
+                style = Stroke(width = stroke, cap = StrokeCap.Round)
+            )
+            // Inner ergonomic acoustic pad
+            drawCircle(
+                color = tint,
+                radius = w * 0.16f,
+                center = Offset(padX, h * 0.62f),
+                style = Stroke(width = stroke)
+            )
+        } else {
+            val headCenterX = if (isLeft) w * 0.44f else w * 0.56f
+            val tipCenterX = if (isLeft) w * 0.24f else w * 0.76f
+            val stemX = if (isLeft) w * 0.55f else w * 0.45f
+
+            drawCircle(
+                color = tint,
+                radius = w * 0.22f,
+                center = Offset(headCenterX, h * 0.34f),
+                style = Stroke(width = stroke)
+            )
+            drawCircle(
+                color = tint,
+                radius = w * 0.09f,
+                center = Offset(tipCenterX, h * 0.34f)
+            )
+            drawLine(
+                color = tint,
+                start = Offset(stemX, h * 0.50f),
+                end = Offset(stemX, h * 0.86f),
+                strokeWidth = stroke * 1.15f,
+                cap = StrokeCap.Round
+            )
+        }
     }
 }
 

@@ -112,11 +112,32 @@ class RcspProtocolTest {
 
     @Test
     fun catalogMatchesAllExpectedJieliModels() {
-        assertEquals(104, OraimoDeviceCatalog.matchByName("oraimo FreePods 3C")?.deviceType)
-        assertEquals(374, OraimoDeviceCatalog.matchByName("Cliffe's oraimo OpenSnap N2")?.deviceType)
-        assertEquals(630, OraimoDeviceCatalog.matchByName("oraimo SpaceBuds")?.deviceType)
-        assertEquals(630, OraimoDeviceCatalog.matchByName("oraimo SpacePods")?.deviceType)
-        assertEquals(631, OraimoDeviceCatalog.matchByName("oraimo SpaceBuds 2")?.deviceType)
+        val fp3c = OraimoDeviceCatalog.matchByName("oraimo FreePods 3C")!!
+        assertEquals(104, fp3c.deviceType)
+        assertEquals(DeviceVisualType.FREEPODS_3C, fp3c.visualType)
+
+        val n2 = OraimoDeviceCatalog.matchByName("Cliffe's oraimo OpenSnap N2")!!
+        assertEquals(374, n2.deviceType)
+        assertEquals(DeviceVisualType.OPENSNAP_N2, n2.visualType)
+
+        val sp = OraimoDeviceCatalog.matchByName("oraimo SpacePods")!!
+        assertEquals(1059, sp.deviceType)
+        assertEquals(DeviceVisualType.SPACEPODS, sp.visualType)
+        assertTrue(sp.supportsAnc)
+        assertFalse(sp.supportsDualDevice)
+
+        val sb = OraimoDeviceCatalog.matchByName("oraimo SpaceBuds")!!
+        assertEquals(630, sb.deviceType)
+        assertEquals(DeviceVisualType.SPACEBUDS, sb.visualType)
+
+        val sb2 = OraimoDeviceCatalog.matchByName("oraimo SpaceBuds 2")!!
+        assertEquals(631, sb2.deviceType)
+        assertEquals(DeviceVisualType.SPACEBUDS_2, sb2.visualType)
+
+        val sbNeo = OraimoDeviceCatalog.matchByName("oraimo SpaceBuds Neo")!!
+        assertEquals(323, sbNeo.deviceType)
+        assertEquals(DeviceVisualType.SPACEBUDS_NEO, sbNeo.visualType)
+
         assertEquals(610, OraimoDeviceCatalog.matchByName("oraimo BoomPop2")?.deviceType)
         assertEquals(300, OraimoDeviceCatalog.matchByName("oraimo SpaceBox")?.deviceType)
         assertEquals(917, OraimoDeviceCatalog.matchByName("oraimo BoomPop Pro")?.deviceType)

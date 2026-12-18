@@ -28,11 +28,11 @@ The official **oraimo Sound** app suffers from frequent connection drops, sluggi
 
 ## Supported Devices
 
-OpenSound supports **23 cataloged oraimo JieLi RCSP models** plus a conservative fallback for other compatible JieLi Classic Bluetooth SPP audio devices:
+OpenSound supports **24 cataloged oraimo JieLi RCSP models** plus a conservative fallback for other compatible JieLi Classic Bluetooth SPP audio devices:
 
 | Category | Models |
 |---|---|
-| **TWS Earbuds** | FreePods 3C, FreePods Pro+, AirBuds 4, SpaceBuds, SpaceBuds 2, SpaceBuds 2i, SpaceBuds Fit, SpaceBuds Neo, SpaceBuds Neo+, SpaceBuds Air+ |
+| **TWS Earbuds** | FreePods 3C, FreePods Pro+, AirBuds 4, SpacePods, SpaceBuds, SpaceBuds 2, SpaceBuds 2i, SpaceBuds Fit, SpaceBuds Neo, SpaceBuds Neo+, SpaceBuds Air+ |
 | **Open-Ear** | OpenSnap N2, OpenSnap N3, OpenSnap Air, OpenSnap 2 |
 | **Headphones & Neckbands** | BoomPop2, BoomPop2S, BoomPop Air+, BoomPop Lite, BoomPop Pro, Necklace Lite, Necklace 5 |
 | **Speakers** | SpaceBox, SpaceBox Active |

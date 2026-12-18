@@ -22,7 +22,7 @@ private val LightScheme = lightColorScheme(
     onSurface = LightPalette.inkPrimary,
     surfaceVariant = LightPalette.surfaceSubtle,
     onSurfaceVariant = LightPalette.inkSecondary,
-    outline = LightPalette.divider,
+    outline = LightPalette.border,
     error = LightPalette.danger,
     onError = LightPalette.onAccent
 )
@@ -38,7 +38,7 @@ private val DarkScheme = darkColorScheme(
     onSurface = DarkPalette.inkPrimary,
     surfaceVariant = DarkPalette.surfaceSubtle,
     onSurfaceVariant = DarkPalette.inkSecondary,
-    outline = DarkPalette.divider,
+    outline = DarkPalette.border,
     error = DarkPalette.danger,
     onError = DarkPalette.onAccent
 )
@@ -46,17 +46,18 @@ private val DarkScheme = darkColorScheme(
 private val AppTypography = Typography(
     headlineSmall = TextStyle(
         fontWeight = FontWeight.SemiBold,
-        fontSize = 22.sp,
-        lineHeight = 28.sp,
-        letterSpacing = (-0.2).sp
+        fontSize = 23.sp,
+        lineHeight = 29.sp,
+        letterSpacing = (-0.3).sp
     ),
     titleLarge = TextStyle(
         fontWeight = FontWeight.SemiBold,
-        fontSize = 18.sp,
-        lineHeight = 24.sp
+        fontSize = 19.sp,
+        lineHeight = 24.sp,
+        letterSpacing = (-0.2).sp
     ),
     titleMedium = TextStyle(
-        fontWeight = FontWeight.Medium,
+        fontWeight = FontWeight.SemiBold,
         fontSize = 15.sp,
         lineHeight = 21.sp
     ),
@@ -81,7 +82,7 @@ private val AppTypography = Typography(
         lineHeight = 16.sp
     ),
     labelLarge = TextStyle(
-        fontWeight = FontWeight.Medium,
+        fontWeight = FontWeight.SemiBold,
         fontSize = 14.sp,
         lineHeight = 18.sp
     ),

@@ -2,6 +2,12 @@
 
 Notable changes to OpenSound are listed here.
 
+## [0.4.0] - 2026-12-18
+
+### Changed
+- **Visual craft without clutter**: Kept the minimal Home and Settings structure while adding warm alabaster light surfaces (`#F4F3EF`), smoked obsidian dark surfaces (`#0E1014`), circular top-bar controls, tactile press feedback, and a studio stage spotlight behind the product artwork.
+- **Icons and visual cues**: Added the OpenSound brand mark on the picker header, animated 3-bar live audio badges, sculpted battery capsules, a filled EQ curve preview on the Home Equalizer card, tinted icon badges on every Settings row, dB scale markers on the Equalizer monitor, and dot-pattern badges on Touch controls.
+
 ## [0.3.1] - 2026-12-18
 
 ### Added

@@ -1,5 +1,7 @@
 package com.opensound.oraimo.ui.screens
 
+import androidx.compose.foundation.BorderStroke
+import androidx.compose.foundation.Canvas
 import androidx.compose.foundation.background
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.*
@@ -15,7 +17,9 @@ import androidx.compose.runtime.*
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
+import androidx.compose.ui.geometry.Offset
 import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.graphics.drawscope.Stroke
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.dp
 import com.opensound.oraimo.protocol.*
@@ -89,27 +93,28 @@ fun TouchControlsScreen(
                 .fillMaxSize()
                 .padding(padding)
                 .verticalScroll(rememberScrollState())
-                .padding(horizontal = 16.dp, vertical = 8.dp),
+                .padding(horizontal = 18.dp, vertical = 8.dp),
             verticalArrangement = Arrangement.spacedBy(16.dp)
         ) {
             Surface(
-                shape = RoundedCornerShape(14.dp),
+                shape = RoundedCornerShape(18.dp),
                 color = colors.surface,
+                border = BorderStroke(1.dp, colors.border),
                 modifier = Modifier.fillMaxWidth()
             ) {
                 Row(
                     modifier = Modifier
                         .fillMaxWidth()
-                        .padding(4.dp),
-                    horizontalArrangement = Arrangement.spacedBy(4.dp)
+                        .padding(5.dp),
+                    horizontalArrangement = Arrangement.spacedBy(5.dp)
                 ) {
                     listOf(EarSide.LEFT, EarSide.RIGHT).forEach { side ->
                         val active = selectedSide == side
                         Row(
                             modifier = Modifier
                                 .weight(1f)
-                                .height(44.dp)
-                                .clip(RoundedCornerShape(10.dp))
+                                .height(46.dp)
+                                .clip(RoundedCornerShape(13.dp))
                                 .background(if (active) colors.accent else Color.Transparent)
                                 .clickable { selectedSide = side },
                             horizontalArrangement = Arrangement.Center,
@@ -119,7 +124,7 @@ fun TouchControlsScreen(
                                 isLeft = side == EarSide.LEFT,
                                 tint = if (active) colors.onAccent else colors.inkSecondary,
                                 isOpenEar = state.profile.formFactor == DeviceFormFactor.OPEN_EAR,
-                                modifier = Modifier.size(18.dp)
+                                modifier = Modifier.size(19.dp)
                             )
                             Spacer(modifier = Modifier.width(8.dp))
                             Text(
@@ -133,8 +138,9 @@ fun TouchControlsScreen(
             }
 
             Surface(
-                shape = RoundedCornerShape(18.dp),
+                shape = RoundedCornerShape(22.dp),
                 color = colors.surface,
+                border = BorderStroke(1.dp, colors.border),
                 modifier = Modifier.fillMaxWidth()
             ) {
                 Column(modifier = Modifier.fillMaxWidth()) {
@@ -142,39 +148,40 @@ fun TouchControlsScreen(
                         val currentFn = state.keyGestures
                             .firstOrNull { it.side == selectedSide && it.action == action }
                             ?.function ?: KeyFunction.NONE
+                        val assigned = currentFn != KeyFunction.NONE
 
                         Row(
                             modifier = Modifier
                                 .fillMaxWidth()
                                 .clickable { editingAction = action }
-                                .padding(horizontal = 16.dp, vertical = 16.dp),
-                            verticalAlignment = Alignment.CenterVertically,
-                            horizontalArrangement = Arrangement.SpaceBetween
+                                .padding(horizontal = 16.dp, vertical = 15.dp),
+                            verticalAlignment = Alignment.CenterVertically
                         ) {
+                            TapPatternBadge(action = action, active = assigned)
+                            Spacer(modifier = Modifier.width(14.dp))
                             Text(
                                 text = action.label,
                                 style = MaterialTheme.typography.titleMedium,
-                                color = colors.inkPrimary
+                                color = colors.inkPrimary,
+                                modifier = Modifier.weight(1f)
                             )
-                            Row(verticalAlignment = Alignment.CenterVertically) {
-                                Text(
-                                    text = currentFn.label,
-                                    style = MaterialTheme.typography.bodyMedium,
-                                    color = if (currentFn == KeyFunction.NONE) colors.inkMuted else colors.inkSecondary
-                                )
-                                Spacer(modifier = Modifier.width(4.dp))
-                                Icon(
-                                    imageVector = Icons.Rounded.ChevronRight,
-                                    contentDescription = null,
-                                    tint = colors.inkMuted
-                                )
-                            }
+                            Text(
+                                text = currentFn.label,
+                                style = MaterialTheme.typography.bodyMedium,
+                                color = if (assigned) colors.accent else colors.inkMuted
+                            )
+                            Spacer(modifier = Modifier.width(6.dp))
+                            Icon(
+                                imageVector = Icons.Rounded.ChevronRight,
+                                contentDescription = null,
+                                tint = colors.inkMuted
+                            )
                         }
 
                         if (idx < availableActions.lastIndex) {
                             HorizontalDivider(
                                 color = colors.divider,
-                                modifier = Modifier.padding(horizontal = 16.dp)
+                                modifier = Modifier.padding(start = 66.dp, end = 16.dp)
                             )
                         }
                     }
@@ -187,12 +194,13 @@ fun TouchControlsScreen(
             ) {
                 listOf("music" to "Music", "volume" to "Volume", "off" to "Off").forEach { (key, label) ->
                     Surface(
-                        shape = RoundedCornerShape(12.dp),
+                        shape = RoundedCornerShape(14.dp),
                         color = colors.surface,
+                        border = BorderStroke(1.dp, colors.border),
                         modifier = Modifier
                             .weight(1f)
-                            .height(42.dp)
-                            .clip(RoundedCornerShape(12.dp))
+                            .height(44.dp)
+                            .clip(RoundedCornerShape(14.dp))
                             .clickable { onApplyQuickPreset(selectedSide, key) }
                     ) {
                         Box(contentAlignment = Alignment.Center) {
@@ -245,7 +253,7 @@ fun TouchControlsScreen(
                         Text(
                             text = fn.label,
                             style = MaterialTheme.typography.bodyLarge,
-                            fontWeight = if (selected) FontWeight.Medium else FontWeight.Normal,
+                            fontWeight = if (selected) FontWeight.SemiBold else FontWeight.Normal,
                             color = if (selected) colors.accent else colors.inkPrimary
                         )
                         if (selected) {
@@ -258,6 +266,46 @@ fun TouchControlsScreen(
                     }
                 }
                 Spacer(modifier = Modifier.height(14.dp))
+            }
+        }
+    }
+}
+
+@Composable
+private fun TapPatternBadge(action: TapAction, active: Boolean) {
+    val colors = AppTheme.colors
+    val dotColor = if (active) colors.accent else colors.inkSecondary
+    Box(
+        modifier = Modifier
+            .size(36.dp)
+            .clip(RoundedCornerShape(11.dp))
+            .background(if (active) colors.accentSoft else colors.surfaceSubtle),
+        contentAlignment = Alignment.Center
+    ) {
+        Canvas(modifier = Modifier.size(20.dp)) {
+            val cy = size.height / 2f
+            when (action) {
+                TapAction.SINGLE_TAP -> {
+                    drawCircle(color = dotColor, radius = 3.2.dp.toPx(), center = Offset(size.width / 2f, cy))
+                }
+                TapAction.DOUBLE_TAP -> {
+                    drawCircle(color = dotColor, radius = 2.6.dp.toPx(), center = Offset(size.width * 0.30f, cy))
+                    drawCircle(color = dotColor, radius = 2.6.dp.toPx(), center = Offset(size.width * 0.70f, cy))
+                }
+                TapAction.TRIPLE_TAP -> {
+                    drawCircle(color = dotColor, radius = 2.1.dp.toPx(), center = Offset(size.width * 0.18f, cy))
+                    drawCircle(color = dotColor, radius = 2.1.dp.toPx(), center = Offset(size.width * 0.50f, cy))
+                    drawCircle(color = dotColor, radius = 2.1.dp.toPx(), center = Offset(size.width * 0.82f, cy))
+                }
+                TapAction.LONG_PRESS -> {
+                    drawCircle(
+                        color = dotColor,
+                        radius = 6.dp.toPx(),
+                        center = Offset(size.width / 2f, cy),
+                        style = Stroke(width = 1.8.dp.toPx())
+                    )
+                    drawCircle(color = dotColor, radius = 2.2.dp.toPx(), center = Offset(size.width / 2f, cy))
+                }
             }
         }
     }

@@ -2,10 +2,11 @@ package com.opensound.oraimo.ui.screens
 
 import androidx.activity.compose.BackHandler
 import androidx.compose.animation.AnimatedContent
-import androidx.compose.animation.AnimatedVisibility
+import androidx.compose.animation.animateColorAsState
 import androidx.compose.animation.core.FastOutSlowInEasing
 import androidx.compose.animation.core.RepeatMode
 import androidx.compose.animation.core.animateFloat
+import androidx.compose.animation.core.animateFloatAsState
 import androidx.compose.animation.core.infiniteRepeatable
 import androidx.compose.animation.core.rememberInfiniteTransition
 import androidx.compose.animation.core.tween
@@ -14,8 +15,11 @@ import androidx.compose.animation.fadeOut
 import androidx.compose.animation.slideInHorizontally
 import androidx.compose.animation.slideOutHorizontally
 import androidx.compose.animation.togetherWith
+import androidx.compose.foundation.BorderStroke
 import androidx.compose.foundation.background
 import androidx.compose.foundation.clickable
+import androidx.compose.foundation.interaction.MutableInteractionSource
+import androidx.compose.foundation.interaction.collectIsPressedAsState
 import androidx.compose.foundation.layout.*
 import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.shape.CircleShape
@@ -31,19 +35,24 @@ import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.draw.scale
+import androidx.compose.ui.graphics.Brush
 import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.graphics.graphicsLayer
+import androidx.compose.ui.graphics.vector.ImageVector
 import androidx.compose.ui.hapticfeedback.HapticFeedbackType
 import androidx.compose.ui.platform.LocalHapticFeedback
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
+import androidx.compose.ui.unit.sp
 import com.opensound.oraimo.bluetooth.FinderChannel
 import com.opensound.oraimo.protocol.*
 import com.opensound.oraimo.ui.components.BatteryLevelBar
 import com.opensound.oraimo.ui.components.ChargingCaseIcon
 import com.opensound.oraimo.ui.components.DeviceProductArtwork
 import com.opensound.oraimo.ui.components.EarbudSideIcon
+import com.opensound.oraimo.ui.components.LiveAudioWaveBars
 import com.opensound.oraimo.ui.components.MiniEqSparkline
 import com.opensound.oraimo.ui.theme.AppTheme
 
@@ -117,8 +126,14 @@ fun DashboardScreen(
                 MinimalDeviceHome(
                     state = state,
                     onBack = onDisconnect,
-                    onOpenSettings = { route = DashboardRoute.SETTINGS },
-                    onOpenEqualizer = { route = DashboardRoute.EQUALIZER },
+                    onOpenSettings = {
+                        haptics.performHapticFeedback(HapticFeedbackType.TextHandleMove)
+                        route = DashboardRoute.SETTINGS
+                    },
+                    onOpenEqualizer = {
+                        haptics.performHapticFeedback(HapticFeedbackType.TextHandleMove)
+                        route = DashboardRoute.EQUALIZER
+                    },
                     onConnectAudio = onConnectAudio,
                     onSetNoiseMode = {
                         haptics.performHapticFeedback(HapticFeedbackType.TextHandleMove)
@@ -242,7 +257,7 @@ fun DashboardScreen(
                     },
                     colors = ButtonDefaults.buttonColors(containerColor = colors.accent, contentColor = colors.onAccent)
                 ) {
-                    Text("Save", fontWeight = FontWeight.Medium)
+                    Text("Save", fontWeight = FontWeight.SemiBold)
                 }
             },
             dismissButton = {
@@ -254,7 +269,7 @@ fun DashboardScreen(
     }
 }
 
-// ── Minimal Device Home (Mandatory Controls Only) ────────────────
+// ── Minimal Device Home (High Craft, Zero Clutter) ───────────────
 
 @Composable
 private fun MinimalDeviceHome(
@@ -276,6 +291,20 @@ private fun MinimalDeviceHome(
         state.eqState.bands.take(state.profile.activeEqBandCount)
     }
 
+    val eqInteraction = remember { MutableInteractionSource() }
+    val eqPressed by eqInteraction.collectIsPressedAsState()
+    val eqScale by animateFloatAsState(
+        targetValue = if (eqPressed) 0.975f else 1f,
+        animationSpec = tween(140),
+        label = "eq_card_scale"
+    )
+
+    val glowColor by animateColorAsState(
+        targetValue = if (state.isAudioConnected) colors.accentGlow else Color.Transparent,
+        animationSpec = tween(380),
+        label = "stage_glow"
+    )
+
     Scaffold(
         containerColor = colors.canvas,
         topBar = {
@@ -283,32 +312,83 @@ private fun MinimalDeviceHome(
                 modifier = Modifier
                     .fillMaxWidth()
                     .statusBarsPadding()
-                    .padding(horizontal = 8.dp, vertical = 8.dp),
+                    .padding(horizontal = 16.dp, vertical = 12.dp),
                 verticalAlignment = Alignment.CenterVertically
             ) {
-                IconButton(onClick = onBack, modifier = Modifier.size(48.dp)) {
-                    Icon(
-                        imageVector = Icons.AutoMirrored.Rounded.ArrowBack,
-                        contentDescription = "Devices",
-                        tint = colors.inkPrimary
-                    )
+                Surface(
+                    onClick = onBack,
+                    shape = CircleShape,
+                    color = colors.surface,
+                    border = BorderStroke(1.dp, colors.border),
+                    modifier = Modifier.size(44.dp)
+                ) {
+                    Box(contentAlignment = Alignment.Center) {
+                        Icon(
+                            imageVector = Icons.AutoMirrored.Rounded.ArrowBack,
+                            contentDescription = "Devices",
+                            tint = colors.inkPrimary,
+                            modifier = Modifier.size(20.dp)
+                        )
+                    }
                 }
-                Text(
-                    text = displayTitle,
-                    style = MaterialTheme.typography.titleLarge,
-                    color = colors.inkPrimary,
-                    maxLines = 1,
-                    overflow = TextOverflow.Ellipsis,
+
+                Column(
                     modifier = Modifier
                         .weight(1f)
-                        .padding(horizontal = 4.dp)
-                )
-                IconButton(onClick = onOpenSettings, modifier = Modifier.size(48.dp)) {
-                    Icon(
-                        imageVector = Icons.Rounded.Settings,
-                        contentDescription = "Settings",
-                        tint = colors.inkPrimary
+                        .padding(horizontal = 12.dp),
+                    horizontalAlignment = Alignment.CenterHorizontally
+                ) {
+                    Text(
+                        text = displayTitle,
+                        style = MaterialTheme.typography.titleLarge,
+                        color = colors.inkPrimary,
+                        maxLines = 1,
+                        overflow = TextOverflow.Ellipsis
                     )
+                    Spacer(modifier = Modifier.height(3.dp))
+                    if (state.isAudioConnected) {
+                        Row(
+                            verticalAlignment = Alignment.CenterVertically,
+                            horizontalArrangement = Arrangement.spacedBy(5.dp)
+                        ) {
+                            LiveAudioWaveBars(color = colors.accent)
+                            Text(
+                                text = "Connected",
+                                style = MaterialTheme.typography.labelMedium,
+                                color = colors.accent
+                            )
+                        }
+                    } else {
+                        Surface(
+                            onClick = onConnectAudio,
+                            shape = RoundedCornerShape(999.dp),
+                            color = colors.warningSoft
+                        ) {
+                            Text(
+                                text = "Connect audio",
+                                style = MaterialTheme.typography.labelMedium,
+                                color = colors.warning,
+                                modifier = Modifier.padding(horizontal = 10.dp, vertical = 2.dp)
+                            )
+                        }
+                    }
+                }
+
+                Surface(
+                    onClick = onOpenSettings,
+                    shape = CircleShape,
+                    color = colors.surface,
+                    border = BorderStroke(1.dp, colors.border),
+                    modifier = Modifier.size(44.dp)
+                ) {
+                    Box(contentAlignment = Alignment.Center) {
+                        Icon(
+                            imageVector = Icons.Rounded.Settings,
+                            contentDescription = "Settings",
+                            tint = colors.inkPrimary,
+                            modifier = Modifier.size(20.dp)
+                        )
+                    }
                 }
             }
         }
@@ -320,44 +400,38 @@ private fun MinimalDeviceHome(
                 .verticalScroll(rememberScrollState())
                 .padding(horizontal = 20.dp),
             horizontalAlignment = Alignment.CenterHorizontally,
-            verticalArrangement = Arrangement.spacedBy(20.dp)
+            verticalArrangement = Arrangement.spacedBy(22.dp)
         ) {
-            AnimatedVisibility(visible = !state.isAudioConnected) {
-                Surface(
-                    shape = RoundedCornerShape(14.dp),
-                    color = colors.warningSoft,
-                    modifier = Modifier.fillMaxWidth()
-                ) {
-                    Row(
-                        modifier = Modifier
-                            .fillMaxWidth()
-                            .padding(start = 14.dp, end = 6.dp, top = 4.dp, bottom = 4.dp),
-                        verticalAlignment = Alignment.CenterVertically,
-                        horizontalArrangement = Arrangement.SpaceBetween
-                    ) {
-                        Text(
-                            text = "Audio not connected",
-                            style = MaterialTheme.typography.bodyMedium,
-                            color = colors.warning
+            // Focal Studio Hardware Stage
+            Box(
+                modifier = Modifier
+                    .fillMaxWidth()
+                    .padding(top = 6.dp)
+                    .height(256.dp),
+                contentAlignment = Alignment.Center
+            ) {
+                Box(
+                    modifier = Modifier
+                        .size(276.dp)
+                        .background(
+                            Brush.radialGradient(
+                                colors = listOf(glowColor, Color.Transparent)
+                            )
                         )
-                        TextButton(onClick = onConnectAudio) {
-                            Text("Connect", color = colors.warning, fontWeight = FontWeight.SemiBold)
-                        }
-                    }
-                }
+                )
+                DeviceProductArtwork(
+                    visualType = state.profile.visualType,
+                    contentDescription = displayTitle,
+                    modifier = Modifier.size(240.dp),
+                    cornerRadius = 32.dp,
+                    elevatedInLight = true
+                )
             }
 
-            Spacer(modifier = Modifier.height(6.dp))
+            // Sculpted Battery Capsules
+            BatteryCapsulesRow(state = state)
 
-            DeviceProductArtwork(
-                visualType = state.profile.visualType,
-                contentDescription = displayTitle,
-                modifier = Modifier.size(228.dp),
-                cornerRadius = 28.dp
-            )
-
-            BatteryStrip(state = state)
-
+            // Tactile ANC Bar (ANC models only)
             if (features.anc) {
                 NoiseControlBar(
                     currentMode = state.noiseMode,
@@ -365,35 +439,55 @@ private fun MinimalDeviceHome(
                 )
             }
 
-            // Equalizer row
+            // Signature Equalizer Instrument Card
             Surface(
-                shape = RoundedCornerShape(18.dp),
-                color = colors.surface,
                 modifier = Modifier
                     .fillMaxWidth()
-                    .clip(RoundedCornerShape(18.dp))
-                    .clickable(onClick = onOpenEqualizer)
+                    .graphicsLayer(scaleX = eqScale, scaleY = eqScale)
+                    .clip(RoundedCornerShape(22.dp))
+                    .clickable(interactionSource = eqInteraction, indication = null, onClick = onOpenEqualizer),
+                shape = RoundedCornerShape(22.dp),
+                color = colors.surface,
+                border = BorderStroke(1.dp, colors.border),
+                shadowElevation = if (!colors.isDark) 2.dp else 0.dp
             ) {
                 Row(
                     modifier = Modifier
                         .fillMaxWidth()
-                        .padding(horizontal = 18.dp, vertical = 18.dp),
+                        .padding(horizontal = 16.dp, vertical = 16.dp),
                     verticalAlignment = Alignment.CenterVertically
                 ) {
-                    Text(
-                        text = "Equalizer",
-                        style = MaterialTheme.typography.titleMedium,
-                        color = colors.inkPrimary,
-                        modifier = Modifier.weight(1f)
-                    )
-                    Text(
-                        text = activeEqLabel,
-                        style = MaterialTheme.typography.bodyMedium,
-                        color = colors.inkSecondary
-                    )
-                    Spacer(modifier = Modifier.width(12.dp))
+                    Box(
+                        modifier = Modifier
+                            .size(44.dp)
+                            .clip(RoundedCornerShape(14.dp))
+                            .background(colors.accentSoft),
+                        contentAlignment = Alignment.Center
+                    ) {
+                        Icon(
+                            imageVector = Icons.Rounded.GraphicEq,
+                            contentDescription = null,
+                            tint = colors.accent,
+                            modifier = Modifier.size(22.dp)
+                        )
+                    }
+                    Spacer(modifier = Modifier.width(14.dp))
+                    Column(modifier = Modifier.weight(1f)) {
+                        Text(
+                            text = "Equalizer",
+                            style = MaterialTheme.typography.titleMedium,
+                            color = colors.inkPrimary
+                        )
+                        Spacer(modifier = Modifier.height(2.dp))
+                        Text(
+                            text = activeEqLabel,
+                            style = MaterialTheme.typography.bodySmall,
+                            color = colors.accent,
+                            fontWeight = FontWeight.Medium
+                        )
+                    }
                     MiniEqSparkline(bands = activeEqBands)
-                    Spacer(modifier = Modifier.width(8.dp))
+                    Spacer(modifier = Modifier.width(10.dp))
                     Icon(
                         imageVector = Icons.Rounded.ChevronRight,
                         contentDescription = null,
@@ -402,23 +496,24 @@ private fun MinimalDeviceHome(
                 }
             }
 
-            Spacer(modifier = Modifier.height(16.dp))
+            Spacer(modifier = Modifier.height(20.dp))
         }
     }
 }
 
-// ── Battery Strip (Flat, Uncluttered) ────────────────────────────
+// ── Sculpted Battery Capsules ────────────────────────────────────
 
 @Composable
-private fun BatteryStrip(state: DeviceState) {
+private fun BatteryCapsulesRow(state: DeviceState) {
     val colors = AppTheme.colors
     val battery = state.battery
 
     if (state.profile.isSingleUnit) {
         if (!battery.hasSingle) return
         Surface(
-            shape = RoundedCornerShape(18.dp),
+            shape = RoundedCornerShape(20.dp),
             color = colors.surface,
+            border = BorderStroke(1.dp, colors.border),
             modifier = Modifier.fillMaxWidth()
         ) {
             Row(
@@ -428,16 +523,32 @@ private fun BatteryStrip(state: DeviceState) {
                 verticalAlignment = Alignment.CenterVertically,
                 horizontalArrangement = Arrangement.spacedBy(14.dp)
             ) {
-                Text("Battery", style = MaterialTheme.typography.bodyMedium, color = colors.inkSecondary)
-                BatteryLevelBar(
-                    percent = battery.singlePercent,
+                Box(
                     modifier = Modifier
-                        .weight(1f)
-                        .height(4.dp)
-                )
+                        .size(36.dp)
+                        .clip(RoundedCornerShape(11.dp))
+                        .background(colors.accentSoft),
+                    contentAlignment = Alignment.Center
+                ) {
+                    Icon(
+                        imageVector = Icons.Rounded.BatteryChargingFull,
+                        contentDescription = null,
+                        tint = colors.accent,
+                        modifier = Modifier.size(20.dp)
+                    )
+                }
+                Column(modifier = Modifier.weight(1f), verticalArrangement = Arrangement.spacedBy(6.dp)) {
+                    Text("Battery", style = MaterialTheme.typography.bodySmall, color = colors.inkSecondary)
+                    BatteryLevelBar(
+                        percent = battery.singlePercent,
+                        modifier = Modifier
+                            .fillMaxWidth()
+                            .height(5.dp)
+                    )
+                }
                 Text(
                     text = "${battery.singlePercent}%",
-                    style = MaterialTheme.typography.titleMedium.copy(fontFeatureSettings = "tnum"),
+                    style = MaterialTheme.typography.titleLarge.copy(fontFeatureSettings = "tnum"),
                     color = colors.inkPrimary
                 )
             }
@@ -445,85 +556,88 @@ private fun BatteryStrip(state: DeviceState) {
         return
     }
 
+    val isOpenEar = state.profile.formFactor == DeviceFormFactor.OPEN_EAR
     val units = buildList {
-        val isOpenEar = state.profile.formFactor == DeviceFormFactor.OPEN_EAR
-        if (battery.hasLeft) add(Triple("L", battery.leftPercent, battery.leftCharging to isOpenEar))
-        if (battery.hasRight) add(Triple("R", battery.rightPercent, battery.rightCharging to isOpenEar))
-        if (battery.hasCase) add(Triple("Case", battery.casePercent, battery.caseCharging to false))
+        if (battery.hasLeft) add(Triple("Left", battery.leftPercent, battery.leftCharging))
+        if (battery.hasRight) add(Triple("Right", battery.rightPercent, battery.rightCharging))
+        if (battery.hasCase) add(Triple("Case", battery.casePercent, battery.caseCharging))
     }
 
     if (units.isEmpty()) {
-        Row(
-            verticalAlignment = Alignment.CenterVertically,
-            horizontalArrangement = Arrangement.spacedBy(8.dp),
-            modifier = Modifier.padding(vertical = 8.dp)
+        Surface(
+            shape = RoundedCornerShape(999.dp),
+            color = colors.surface,
+            border = BorderStroke(1.dp, colors.border)
         ) {
-            CircularProgressIndicator(
-                modifier = Modifier.size(14.dp),
-                strokeWidth = 2.dp,
-                color = colors.accent
-            )
-            Text("Reading battery", style = MaterialTheme.typography.bodySmall, color = colors.inkSecondary)
+            Row(
+                verticalAlignment = Alignment.CenterVertically,
+                horizontalArrangement = Arrangement.spacedBy(8.dp),
+                modifier = Modifier.padding(horizontal = 14.dp, vertical = 8.dp)
+            ) {
+                CircularProgressIndicator(
+                    modifier = Modifier.size(13.dp),
+                    strokeWidth = 2.dp,
+                    color = colors.accent
+                )
+                Text("Reading battery", style = MaterialTheme.typography.bodySmall, color = colors.inkSecondary)
+            }
         }
         return
     }
 
-    Surface(
-        shape = RoundedCornerShape(18.dp),
-        color = colors.surface,
-        modifier = Modifier.fillMaxWidth()
+    Row(
+        modifier = Modifier.fillMaxWidth(),
+        horizontalArrangement = Arrangement.spacedBy(10.dp)
     ) {
-        Row(
-            modifier = Modifier
-                .fillMaxWidth()
-                .padding(vertical = 16.dp),
-            verticalAlignment = Alignment.CenterVertically
-        ) {
-            units.forEachIndexed { idx, (label, pct, meta) ->
-                val (charging, isOpenEar) = meta
+        units.forEach { (label, pct, charging) ->
+            Surface(
+                modifier = Modifier.weight(1f),
+                shape = RoundedCornerShape(20.dp),
+                color = colors.surface,
+                border = BorderStroke(1.dp, colors.border),
+                shadowElevation = if (!colors.isDark) 2.dp else 0.dp
+            ) {
                 Column(
-                    modifier = Modifier
-                        .weight(1f)
-                        .padding(horizontal = 16.dp),
-                    horizontalAlignment = Alignment.CenterHorizontally,
-                    verticalArrangement = Arrangement.spacedBy(6.dp)
+                    modifier = Modifier.padding(horizontal = 14.dp, vertical = 14.dp),
+                    verticalArrangement = Arrangement.spacedBy(9.dp)
                 ) {
                     Row(
+                        modifier = Modifier.fillMaxWidth(),
                         verticalAlignment = Alignment.CenterVertically,
-                        horizontalArrangement = Arrangement.spacedBy(5.dp)
+                        horizontalArrangement = Arrangement.SpaceBetween
                     ) {
-                        when (label) {
-                            "L" -> EarbudSideIcon(isLeft = true, tint = colors.inkSecondary, isOpenEar = isOpenEar, modifier = Modifier.size(16.dp))
-                            "R" -> EarbudSideIcon(isLeft = false, tint = colors.inkSecondary, isOpenEar = isOpenEar, modifier = Modifier.size(16.dp))
-                            else -> ChargingCaseIcon(tint = colors.inkSecondary, accent = colors.accent, modifier = Modifier.size(16.dp))
+                        Row(
+                            verticalAlignment = Alignment.CenterVertically,
+                            horizontalArrangement = Arrangement.spacedBy(6.dp)
+                        ) {
+                            when (label) {
+                                "Left" -> EarbudSideIcon(isLeft = true, tint = colors.inkSecondary, isOpenEar = isOpenEar, modifier = Modifier.size(18.dp))
+                                "Right" -> EarbudSideIcon(isLeft = false, tint = colors.inkSecondary, isOpenEar = isOpenEar, modifier = Modifier.size(18.dp))
+                                else -> ChargingCaseIcon(tint = colors.inkSecondary, accent = colors.accent, modifier = Modifier.size(18.dp))
+                            }
+                            Text(label, style = MaterialTheme.typography.bodySmall, color = colors.inkSecondary)
                         }
-                        Text(
-                            text = "$pct%",
-                            style = MaterialTheme.typography.titleMedium.copy(fontFeatureSettings = "tnum"),
-                            color = colors.inkPrimary
-                        )
                         if (charging) {
                             Icon(
                                 imageVector = Icons.Rounded.Bolt,
                                 contentDescription = "Charging",
                                 tint = colors.accent,
-                                modifier = Modifier.size(14.dp)
+                                modifier = Modifier.size(16.dp)
                             )
                         }
                     }
+                    Text(
+                        text = "$pct%",
+                        fontSize = 21.sp,
+                        fontWeight = FontWeight.SemiBold,
+                        style = MaterialTheme.typography.titleLarge.copy(fontFeatureSettings = "tnum"),
+                        color = colors.inkPrimary
+                    )
                     BatteryLevelBar(
                         percent = pct,
                         modifier = Modifier
                             .fillMaxWidth()
-                            .height(3.dp)
-                    )
-                }
-                if (idx < units.lastIndex) {
-                    Box(
-                        modifier = Modifier
-                            .width(1.dp)
-                            .height(28.dp)
-                            .background(colors.divider)
+                            .height(4.dp)
                     )
                 }
             }
@@ -531,7 +645,7 @@ private fun BatteryStrip(state: DeviceState) {
     }
 }
 
-// ── Noise Control Bar (ANC Models Only) ──────────────────────────
+// ── Tactile Segmented ANC Bar (ANC Models Only) ──────────────────
 
 @Composable
 private fun NoiseControlBar(
@@ -540,37 +654,54 @@ private fun NoiseControlBar(
 ) {
     val colors = AppTheme.colors
     Surface(
-        shape = RoundedCornerShape(16.dp),
+        shape = RoundedCornerShape(20.dp),
         color = colors.surface,
+        border = BorderStroke(1.dp, colors.border),
         modifier = Modifier.fillMaxWidth()
     ) {
         Row(
             modifier = Modifier
                 .fillMaxWidth()
-                .padding(4.dp),
-            horizontalArrangement = Arrangement.spacedBy(4.dp)
+                .padding(5.dp),
+            horizontalArrangement = Arrangement.spacedBy(5.dp)
         ) {
             listOf(
-                NoiseControlMode.ANC to "ANC",
-                NoiseControlMode.OFF to "Off",
-                NoiseControlMode.TRANSPARENCY to "Transparency"
-            ).forEach { (mode, label) ->
+                Triple(NoiseControlMode.ANC, "ANC", Icons.Rounded.NoiseAware),
+                Triple(NoiseControlMode.OFF, "Off", Icons.Rounded.DoNotDisturbOn),
+                Triple(NoiseControlMode.TRANSPARENCY, "Aware", Icons.Rounded.Hearing)
+            ).forEach { (mode, label, icon) ->
                 val selected = currentMode == mode
-                Box(
+                val bg by animateColorAsState(
+                    targetValue = if (selected) colors.accent else Color.Transparent,
+                    animationSpec = tween(180),
+                    label = "anc_bg"
+                )
+                val fg by animateColorAsState(
+                    targetValue = if (selected) colors.onAccent else colors.inkSecondary,
+                    animationSpec = tween(180),
+                    label = "anc_fg"
+                )
+                Column(
                     modifier = Modifier
                         .weight(1f)
-                        .height(44.dp)
-                        .clip(RoundedCornerShape(12.dp))
-                        .background(if (selected) colors.accent else Color.Transparent)
-                        .clickable { onSelectMode(mode) },
-                    contentAlignment = Alignment.Center
+                        .clip(RoundedCornerShape(15.dp))
+                        .background(bg)
+                        .clickable { onSelectMode(mode) }
+                        .padding(vertical = 11.dp),
+                    horizontalAlignment = Alignment.CenterHorizontally,
+                    verticalArrangement = Arrangement.spacedBy(4.dp)
                 ) {
+                    Icon(
+                        imageVector = icon,
+                        contentDescription = label,
+                        tint = fg,
+                        modifier = Modifier.size(19.dp)
+                    )
                     Text(
                         text = label,
-                        style = MaterialTheme.typography.labelLarge,
-                        color = if (selected) colors.onAccent else colors.inkSecondary,
-                        maxLines = 1,
-                        overflow = TextOverflow.Ellipsis
+                        style = MaterialTheme.typography.labelMedium,
+                        fontWeight = if (selected) FontWeight.SemiBold else FontWeight.Medium,
+                        color = fg
                     )
                 }
             }
@@ -578,7 +709,7 @@ private fun NoiseControlBar(
     }
 }
 
-// ── Device Settings Screen (All Secondary Controls & Features) ───
+// ── Device Settings Screen (Crisp Icons, Zero Wordy Bloat) ───────
 
 @OptIn(ExperimentalMaterial3Api::class)
 @Composable
@@ -600,11 +731,11 @@ private fun DeviceSettingsScreen(
     val colors = AppTheme.colors
     val features = state.features
 
-    val toggles = buildList<Triple<String, Boolean, (Boolean) -> Unit>> {
-        if (features.gameMode) add(Triple("Game mode", state.gameMode, onSetGameMode))
-        if (features.spatialAudio) add(Triple("Spatial audio", state.spatialAudio, onSetSpatialAudio))
-        if (features.adaptiveVolume) add(Triple("Adaptive volume", state.adaptiveVolume, onSetAdaptiveVolume))
-        if (features.inEarDetection) add(Triple("In-ear detection", state.inEarDetection, onSetInEarDetection))
+    val toggles = buildList<Triple<Pair<ImageVector, String>, Boolean, (Boolean) -> Unit>> {
+        if (features.gameMode) add(Triple(Icons.Rounded.SportsEsports to "Game mode", state.gameMode, onSetGameMode))
+        if (features.spatialAudio) add(Triple(Icons.Rounded.SurroundSound to "Spatial audio", state.spatialAudio, onSetSpatialAudio))
+        if (features.adaptiveVolume) add(Triple(Icons.Rounded.Tune to "Adaptive volume", state.adaptiveVolume, onSetAdaptiveVolume))
+        if (features.inEarDetection) add(Triple(Icons.Rounded.Hearing to "In-ear detection", state.inEarDetection, onSetInEarDetection))
     }
 
     Scaffold(
@@ -639,30 +770,32 @@ private fun DeviceSettingsScreen(
                 .fillMaxSize()
                 .padding(padding)
                 .verticalScroll(rememberScrollState())
-                .padding(horizontal = 16.dp, vertical = 8.dp),
+                .padding(horizontal = 18.dp, vertical = 8.dp),
             verticalArrangement = Arrangement.spacedBy(16.dp)
         ) {
-            // Controls & Sound Modes
             if (features.touchControls || toggles.isNotEmpty()) {
                 Surface(
-                    shape = RoundedCornerShape(18.dp),
+                    shape = RoundedCornerShape(22.dp),
                     color = colors.surface,
+                    border = BorderStroke(1.dp, colors.border),
                     modifier = Modifier.fillMaxWidth()
                 ) {
                     Column(modifier = Modifier.fillMaxWidth()) {
                         var hasPrev = false
                         if (features.touchControls) {
                             SettingsNavRow(
+                                icon = Icons.Rounded.TouchApp,
                                 title = "Touch controls",
                                 value = null,
                                 onClick = onOpenTouchControls
                             )
                             hasPrev = true
                         }
-                        toggles.forEach { (label, checked, onChange) ->
+                        toggles.forEach { (iconTitle, checked, onChange) ->
                             if (hasPrev) SettingsDivider()
                             SettingsToggleRow(
-                                title = label,
+                                icon = iconTitle.first,
+                                title = iconTitle.second,
                                 checked = checked,
                                 onCheckedChange = onChange
                             )
@@ -672,20 +805,22 @@ private fun DeviceSettingsScreen(
                 }
             }
 
-            // Device Utilities
             if (features.dualDevice || features.findEarbuds || features.renameDevice) {
                 Surface(
-                    shape = RoundedCornerShape(18.dp),
+                    shape = RoundedCornerShape(22.dp),
                     color = colors.surface,
+                    border = BorderStroke(1.dp, colors.border),
                     modifier = Modifier.fillMaxWidth()
                 ) {
                     Column(modifier = Modifier.fillMaxWidth()) {
                         var hasPrev = false
                         if (features.dualDevice) {
                             SettingsNavRow(
+                                icon = Icons.Rounded.Devices,
                                 title = "Dual-device",
                                 value = if (state.dualDeviceEnabled) "On" else "Off",
                                 accentValue = state.dualDeviceEnabled,
+                                activeIcon = state.dualDeviceEnabled,
                                 onClick = onOpenDualDevice
                             )
                             hasPrev = true
@@ -693,9 +828,11 @@ private fun DeviceSettingsScreen(
                         if (features.findEarbuds) {
                             if (hasPrev) SettingsDivider()
                             SettingsNavRow(
+                                icon = Icons.AutoMirrored.Rounded.VolumeUp,
                                 title = "Find earbuds",
                                 value = if (isFinderRinging) "Ringing" else null,
                                 accentValue = isFinderRinging,
+                                activeIcon = isFinderRinging,
                                 onClick = onOpenFindEarbuds
                             )
                             hasPrev = true
@@ -703,6 +840,7 @@ private fun DeviceSettingsScreen(
                         if (features.renameDevice) {
                             if (hasPrev) SettingsDivider()
                             SettingsNavRow(
+                                icon = Icons.Rounded.Edit,
                                 title = "Rename",
                                 value = null,
                                 onClick = onOpenRename
@@ -712,16 +850,28 @@ private fun DeviceSettingsScreen(
                 }
             }
 
-            // Connection actions
             Surface(
-                shape = RoundedCornerShape(18.dp),
+                shape = RoundedCornerShape(22.dp),
                 color = colors.surface,
+                border = BorderStroke(1.dp, colors.border),
                 modifier = Modifier.fillMaxWidth()
             ) {
                 Column(modifier = Modifier.fillMaxWidth()) {
-                    SettingsNavRow(title = "Refresh", value = null, showChevron = false, onClick = onRefresh)
+                    SettingsNavRow(
+                        icon = Icons.Rounded.Refresh,
+                        title = "Refresh",
+                        value = null,
+                        showChevron = false,
+                        onClick = onRefresh
+                    )
                     SettingsDivider()
-                    SettingsNavRow(title = "Switch device", value = null, showChevron = false, onClick = onSwitchDevice)
+                    SettingsNavRow(
+                        icon = Icons.Rounded.SwapHoriz,
+                        title = "Switch device",
+                        value = null,
+                        showChevron = false,
+                        onClick = onSwitchDevice
+                    )
                 }
             }
 
@@ -731,10 +881,44 @@ private fun DeviceSettingsScreen(
 }
 
 @Composable
+private fun SettingsIconBadge(
+    icon: ImageVector,
+    active: Boolean = false
+) {
+    val colors = AppTheme.colors
+    val bg by animateColorAsState(
+        targetValue = if (active) colors.accentSoft else colors.surfaceSubtle,
+        animationSpec = tween(160),
+        label = "icon_bg"
+    )
+    val tint by animateColorAsState(
+        targetValue = if (active) colors.accent else colors.inkSecondary,
+        animationSpec = tween(160),
+        label = "icon_tint"
+    )
+    Box(
+        modifier = Modifier
+            .size(36.dp)
+            .clip(RoundedCornerShape(11.dp))
+            .background(bg),
+        contentAlignment = Alignment.Center
+    ) {
+        Icon(
+            imageVector = icon,
+            contentDescription = null,
+            tint = tint,
+            modifier = Modifier.size(19.dp)
+        )
+    }
+}
+
+@Composable
 private fun SettingsNavRow(
+    icon: ImageVector,
     title: String,
     value: String?,
     accentValue: Boolean = false,
+    activeIcon: Boolean = false,
     showChevron: Boolean = true,
     onClick: () -> Unit
 ) {
@@ -743,12 +927,14 @@ private fun SettingsNavRow(
         modifier = Modifier
             .fillMaxWidth()
             .clickable(onClick = onClick)
-            .padding(horizontal = 16.dp, vertical = 16.dp),
+            .padding(horizontal = 16.dp, vertical = 14.dp),
         verticalAlignment = Alignment.CenterVertically
     ) {
+        SettingsIconBadge(icon = icon, active = activeIcon)
+        Spacer(modifier = Modifier.width(14.dp))
         Text(
             text = title,
-            style = MaterialTheme.typography.bodyLarge,
+            style = MaterialTheme.typography.titleMedium,
             color = colors.inkPrimary,
             modifier = Modifier.weight(1f)
         )
@@ -756,6 +942,7 @@ private fun SettingsNavRow(
             Text(
                 text = value,
                 style = MaterialTheme.typography.bodyMedium,
+                fontWeight = if (accentValue) FontWeight.SemiBold else FontWeight.Normal,
                 color = if (accentValue) colors.accent else colors.inkSecondary
             )
         }
@@ -772,6 +959,7 @@ private fun SettingsNavRow(
 
 @Composable
 private fun SettingsToggleRow(
+    icon: ImageVector,
     title: String,
     checked: Boolean,
     onCheckedChange: (Boolean) -> Unit
@@ -784,9 +972,11 @@ private fun SettingsToggleRow(
             .padding(horizontal = 16.dp, vertical = 10.dp),
         verticalAlignment = Alignment.CenterVertically
     ) {
+        SettingsIconBadge(icon = icon, active = checked)
+        Spacer(modifier = Modifier.width(14.dp))
         Text(
             text = title,
-            style = MaterialTheme.typography.bodyLarge,
+            style = MaterialTheme.typography.titleMedium,
             color = colors.inkPrimary,
             modifier = Modifier.weight(1f)
         )
@@ -798,7 +988,7 @@ private fun SettingsToggleRow(
                 checkedTrackColor = colors.accent,
                 uncheckedThumbColor = colors.inkSecondary,
                 uncheckedTrackColor = colors.surfaceSubtle,
-                uncheckedBorderColor = colors.divider
+                uncheckedBorderColor = colors.border
             )
         )
     }
@@ -808,7 +998,7 @@ private fun SettingsToggleRow(
 private fun SettingsDivider() {
     HorizontalDivider(
         color = AppTheme.colors.divider,
-        modifier = Modifier.padding(horizontal = 16.dp)
+        modifier = Modifier.padding(start = 66.dp, end = 16.dp)
     )
 }
 
@@ -869,16 +1059,17 @@ private fun DualDeviceScreen(
                 .fillMaxSize()
                 .padding(padding)
                 .verticalScroll(rememberScrollState())
-                .padding(horizontal = 16.dp, vertical = 8.dp),
+                .padding(horizontal = 18.dp, vertical = 8.dp),
             verticalArrangement = Arrangement.spacedBy(16.dp)
         ) {
-            // Master toggle
             Surface(
-                shape = RoundedCornerShape(18.dp),
+                shape = RoundedCornerShape(22.dp),
                 color = colors.surface,
+                border = BorderStroke(1.dp, colors.border),
                 modifier = Modifier.fillMaxWidth()
             ) {
                 SettingsToggleRow(
+                    icon = Icons.Rounded.Devices,
                     title = "Dual-device",
                     checked = state.dualDeviceEnabled,
                     onCheckedChange = onToggle
@@ -892,7 +1083,6 @@ private fun DualDeviceScreen(
                 modifier = Modifier.padding(horizontal = 4.dp)
             )
 
-            // Connected devices section
             Text(
                 text = "Connected devices",
                 style = MaterialTheme.typography.titleSmall,
@@ -901,8 +1091,9 @@ private fun DualDeviceScreen(
             )
 
             Surface(
-                shape = RoundedCornerShape(18.dp),
+                shape = RoundedCornerShape(22.dp),
                 color = colors.surface,
+                border = BorderStroke(1.dp, colors.border),
                 modifier = Modifier.fillMaxWidth()
             ) {
                 Column(modifier = Modifier.fillMaxWidth()) {
@@ -914,16 +1105,15 @@ private fun DualDeviceScreen(
                                     .padding(horizontal = 16.dp, vertical = 14.dp),
                                 verticalAlignment = Alignment.CenterVertically
                             ) {
-                                Icon(
-                                    imageVector = if (dev.isThisPhone) Icons.Rounded.Smartphone else Icons.Rounded.Laptop,
-                                    contentDescription = null,
-                                    tint = if (dev.connected) colors.accent else colors.inkSecondary
+                                SettingsIconBadge(
+                                    icon = if (dev.isThisPhone) Icons.Rounded.Smartphone else Icons.Rounded.Laptop,
+                                    active = dev.connected
                                 )
                                 Spacer(modifier = Modifier.width(12.dp))
                                 Column(modifier = Modifier.weight(1f)) {
                                     Text(
                                         text = if (dev.isThisPhone) "${dev.name} (This phone)" else dev.name,
-                                        style = MaterialTheme.typography.bodyLarge,
+                                        style = MaterialTheme.typography.titleMedium,
                                         color = colors.inkPrimary,
                                         maxLines = 1,
                                         overflow = TextOverflow.Ellipsis
@@ -959,23 +1149,18 @@ private fun DualDeviceScreen(
                             }
                         }
                     } else {
-                        // Show this phone's live link + honest status for the second slot
                         Row(
                             modifier = Modifier
                                 .fillMaxWidth()
                                 .padding(horizontal = 16.dp, vertical = 14.dp),
                             verticalAlignment = Alignment.CenterVertically
                         ) {
-                            Icon(
-                                imageVector = Icons.Rounded.Smartphone,
-                                contentDescription = null,
-                                tint = colors.accent
-                            )
+                            SettingsIconBadge(icon = Icons.Rounded.Smartphone, active = true)
                             Spacer(modifier = Modifier.width(12.dp))
                             Column(modifier = Modifier.weight(1f)) {
                                 Text(
                                     text = "This phone",
-                                    style = MaterialTheme.typography.bodyLarge,
+                                    style = MaterialTheme.typography.titleMedium,
                                     color = colors.inkPrimary
                                 )
                                 Text(
@@ -986,23 +1171,17 @@ private fun DualDeviceScreen(
                             }
                         }
 
-                        if (!hasHostList) {
-                            SettingsDivider()
-                            Text(
-                                text = "This model supports 2 devices at once, but its firmware does not report the second device's name to the phone. Manage the second device from its own Bluetooth settings.",
-                                style = MaterialTheme.typography.bodySmall,
-                                color = colors.inkSecondary,
-                                modifier = Modifier.padding(horizontal = 16.dp, vertical = 14.dp)
-                            )
-                        } else {
-                            SettingsDivider()
-                            Text(
-                                text = "No second device reported yet. Pair another device or tap Refresh.",
-                                style = MaterialTheme.typography.bodySmall,
-                                color = colors.inkSecondary,
-                                modifier = Modifier.padding(horizontal = 16.dp, vertical = 14.dp)
-                            )
-                        }
+                        SettingsDivider()
+                        Text(
+                            text = if (!hasHostList) {
+                                "This model supports 2 devices at once, but its firmware does not report the second device's name. Manage the second device from its own Bluetooth settings."
+                            } else {
+                                "No second device reported yet. Pair another device or tap Refresh."
+                            },
+                            style = MaterialTheme.typography.bodySmall,
+                            color = colors.inkSecondary,
+                            modifier = Modifier.padding(horizontal = 16.dp, vertical = 14.dp)
+                        )
                     }
                 }
             }
@@ -1031,7 +1210,7 @@ private fun FindEarbudsBottomSheet(
     val pulseTransition = rememberInfiniteTransition(label = "ring_pulse")
     val pulseScale by pulseTransition.animateFloat(
         initialValue = 1f,
-        targetValue = 1.15f,
+        targetValue = 1.18f,
         animationSpec = infiniteRepeatable(
             animation = tween(650, easing = FastOutSlowInEasing),
             repeatMode = RepeatMode.Reverse
@@ -1068,19 +1247,19 @@ private fun FindEarbudsBottomSheet(
             if (!isAudioConnected) {
                 Button(
                     onClick = onConnectAudio,
-                    shape = RoundedCornerShape(12.dp),
+                    shape = RoundedCornerShape(14.dp),
                     colors = ButtonDefaults.buttonColors(containerColor = colors.accent, contentColor = colors.onAccent),
                     modifier = Modifier
                         .fillMaxWidth()
-                        .height(46.dp)
+                        .height(48.dp)
                 ) {
-                    Text("Connect audio")
+                    Text("Connect audio", fontWeight = FontWeight.SemiBold)
                 }
             } else {
                 Row(
                     modifier = Modifier
                         .fillMaxWidth()
-                        .clip(RoundedCornerShape(12.dp))
+                        .clip(RoundedCornerShape(14.dp))
                         .background(colors.surfaceSubtle)
                         .padding(4.dp),
                     horizontalArrangement = Arrangement.spacedBy(4.dp)
@@ -1090,8 +1269,8 @@ private fun FindEarbudsBottomSheet(
                         Box(
                             modifier = Modifier
                                 .weight(1f)
-                                .height(40.dp)
-                                .clip(RoundedCornerShape(9.dp))
+                                .height(42.dp)
+                                .clip(RoundedCornerShape(10.dp))
                                 .background(if (active) colors.surface else Color.Transparent)
                                 .clickable {
                                     selectedChannel = ch
@@ -1110,14 +1289,14 @@ private fun FindEarbudsBottomSheet(
 
                 Box(
                     modifier = Modifier
-                        .padding(vertical = 6.dp)
-                        .size(100.dp),
+                        .padding(vertical = 8.dp)
+                        .size(108.dp),
                     contentAlignment = Alignment.Center
                 ) {
                     if (isRinging) {
                         Box(
                             modifier = Modifier
-                                .size(92.dp)
+                                .size(98.dp)
                                 .scale(pulseScale)
                                 .clip(CircleShape)
                                 .background(colors.dangerSoft)
@@ -1129,14 +1308,14 @@ private fun FindEarbudsBottomSheet(
                         },
                         shape = CircleShape,
                         color = if (isRinging) colors.danger else colors.accent,
-                        modifier = Modifier.size(76.dp)
+                        modifier = Modifier.size(80.dp)
                     ) {
                         Box(contentAlignment = Alignment.Center) {
                             Icon(
                                 imageVector = if (isRinging) Icons.Rounded.Stop else Icons.AutoMirrored.Rounded.VolumeUp,
                                 contentDescription = if (isRinging) "Stop" else "Ring",
                                 tint = Color.White,
-                                modifier = Modifier.size(32.dp)
+                                modifier = Modifier.size(34.dp)
                             )
                         }
                     }

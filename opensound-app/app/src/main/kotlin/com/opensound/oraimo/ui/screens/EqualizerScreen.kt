@@ -3,6 +3,7 @@ package com.opensound.oraimo.ui.screens
 import androidx.compose.animation.core.FastOutSlowInEasing
 import androidx.compose.animation.core.animateFloatAsState
 import androidx.compose.animation.core.tween
+import androidx.compose.foundation.BorderStroke
 import androidx.compose.foundation.Canvas
 import androidx.compose.foundation.background
 import androidx.compose.foundation.clickable
@@ -110,7 +111,7 @@ fun EqualizerScreen(
                 },
                 actions = {
                     TextButton(onClick = { showSaveDialog = true }) {
-                        Text("Save", color = colors.accent)
+                        Text("Save", color = colors.accent, fontWeight = FontWeight.SemiBold)
                     }
                     IconButton(
                         onClick = {
@@ -134,23 +135,41 @@ fun EqualizerScreen(
                 .fillMaxSize()
                 .padding(padding)
                 .verticalScroll(rememberScrollState())
-                .padding(horizontal = 16.dp, vertical = 8.dp),
+                .padding(horizontal = 18.dp, vertical = 8.dp),
             verticalArrangement = Arrangement.spacedBy(16.dp)
         ) {
+            // Acoustic response monitor
             Surface(
-                shape = RoundedCornerShape(18.dp),
+                shape = RoundedCornerShape(22.dp),
                 color = colors.surface,
+                border = BorderStroke(1.dp, colors.border),
                 modifier = Modifier.fillMaxWidth()
             ) {
-                EqResponseCurveCanvas(
-                    bands = localBands,
+                Row(
                     modifier = Modifier
                         .fillMaxWidth()
-                        .padding(horizontal = 16.dp, vertical = 14.dp)
-                        .height(116.dp)
-                )
+                        .padding(horizontal = 16.dp, vertical = 14.dp),
+                    verticalAlignment = Alignment.CenterVertically
+                ) {
+                    Column(
+                        modifier = Modifier.height(118.dp),
+                        verticalArrangement = Arrangement.SpaceBetween
+                    ) {
+                        Text("+10", style = MaterialTheme.typography.bodySmall, color = colors.inkMuted)
+                        Text("0", style = MaterialTheme.typography.bodySmall, color = colors.inkMuted)
+                        Text("-10", style = MaterialTheme.typography.bodySmall, color = colors.inkMuted)
+                    }
+                    Spacer(modifier = Modifier.width(10.dp))
+                    EqResponseCurveCanvas(
+                        bands = localBands,
+                        modifier = Modifier
+                            .weight(1f)
+                            .height(118.dp)
+                    )
+                }
             }
 
+            // Preset pills
             LazyRow(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
                 items(builtIns, key = { it.id }) { preset ->
                     val selected = activePresetId == preset.id ||
@@ -159,6 +178,7 @@ fun EqualizerScreen(
                         label = preset.name,
                         selected = selected,
                         onClick = {
+                            haptics.performHapticFeedback(HapticFeedbackType.TextHandleMove)
                             activePresetId = preset.id
                             localBands = List(activeCount) { i ->
                                 preset.bands.getOrElse(i) { 0 }.coerceIn(-10, 10)
@@ -176,6 +196,7 @@ fun EqualizerScreen(
                         Surface(
                             shape = RoundedCornerShape(999.dp),
                             color = if (selected) colors.accent else colors.surface,
+                            border = BorderStroke(1.dp, if (selected) colors.accent else colors.border),
                             modifier = Modifier
                                 .clip(RoundedCornerShape(999.dp))
                                 .clickable {
@@ -211,13 +232,15 @@ fun EqualizerScreen(
                 }
             }
 
+            // Band sliders
             Surface(
-                shape = RoundedCornerShape(18.dp),
+                shape = RoundedCornerShape(22.dp),
                 color = colors.surface,
+                border = BorderStroke(1.dp, colors.border),
                 modifier = Modifier.fillMaxWidth()
             ) {
                 Column(
-                    modifier = Modifier.padding(horizontal = 16.dp, vertical = 12.dp),
+                    modifier = Modifier.padding(horizontal = 16.dp, vertical = 14.dp),
                     verticalArrangement = Arrangement.spacedBy(4.dp)
                 ) {
                     localBands.forEachIndexed { index, db ->
@@ -265,14 +288,14 @@ fun EqualizerScreen(
                                 style = MaterialTheme.typography.labelMedium.copy(fontFeatureSettings = "tnum"),
                                 color = if (db == 0) colors.inkMuted else colors.inkPrimary,
                                 textAlign = TextAlign.End,
-                                modifier = Modifier.width(32.dp)
+                                modifier = Modifier.width(34.dp)
                             )
                         }
                     }
                 }
             }
 
-            Spacer(modifier = Modifier.height(12.dp))
+            Spacer(modifier = Modifier.height(14.dp))
         }
     }
 
@@ -301,7 +324,7 @@ fun EqualizerScreen(
                     },
                     colors = ButtonDefaults.buttonColors(containerColor = colors.accent, contentColor = colors.onAccent)
                 ) {
-                    Text("Save", fontWeight = FontWeight.Medium)
+                    Text("Save", fontWeight = FontWeight.SemiBold)
                 }
             },
             dismissButton = {
@@ -323,6 +346,7 @@ private fun PresetChip(
     Surface(
         shape = RoundedCornerShape(999.dp),
         color = if (selected) colors.accent else colors.surface,
+        border = BorderStroke(1.dp, if (selected) colors.accent else colors.border),
         modifier = Modifier
             .height(38.dp)
             .clip(RoundedCornerShape(999.dp))
@@ -364,9 +388,21 @@ fun EqResponseCurveCanvas(
         val midY = h / 2f
 
         drawLine(
+            color = colors.divider.copy(alpha = 0.6f),
+            start = Offset(0f, padY),
+            end = Offset(w, padY),
+            strokeWidth = 1.dp.toPx()
+        )
+        drawLine(
             color = colors.divider,
             start = Offset(0f, midY),
             end = Offset(w, midY),
+            strokeWidth = 1.dp.toPx()
+        )
+        drawLine(
+            color = colors.divider.copy(alpha = 0.6f),
+            start = Offset(0f, h - padY),
+            end = Offset(w, h - padY),
             strokeWidth = 1.dp.toPx()
         )
 
@@ -396,7 +432,7 @@ fun EqResponseCurveCanvas(
         drawPath(
             path = fillPath,
             brush = Brush.verticalGradient(
-                colors = listOf(colors.accent.copy(alpha = 0.18f), Color.Transparent),
+                colors = listOf(colors.accent.copy(alpha = 0.24f), Color.Transparent),
                 startY = padY,
                 endY = h
             )
@@ -405,12 +441,12 @@ fun EqResponseCurveCanvas(
         drawPath(
             path = curvePath,
             color = colors.accent,
-            style = Stroke(width = 2.2.dp.toPx(), cap = StrokeCap.Round)
+            style = Stroke(width = 2.4.dp.toPx(), cap = StrokeCap.Round)
         )
 
         points.forEach { pt ->
-            drawCircle(color = colors.surface, radius = 4.dp.toPx(), center = pt)
-            drawCircle(color = colors.accent, radius = 2.5.dp.toPx(), center = pt)
+            drawCircle(color = colors.surface, radius = 4.5.dp.toPx(), center = pt)
+            drawCircle(color = colors.accent, radius = 2.8.dp.toPx(), center = pt)
         }
     }
 }

@@ -1,35 +1,24 @@
 package com.opensound.oraimo.ui.screens
 
-import androidx.compose.animation.core.animateFloatAsState
-import androidx.compose.animation.core.tween
-import androidx.compose.foundation.BorderStroke
 import androidx.compose.foundation.background
 import androidx.compose.foundation.clickable
-import androidx.compose.foundation.interaction.MutableInteractionSource
-import androidx.compose.foundation.interaction.collectIsPressedAsState
 import androidx.compose.foundation.layout.*
 import androidx.compose.foundation.lazy.LazyColumn
-import androidx.compose.foundation.lazy.items
+import androidx.compose.foundation.lazy.itemsIndexed
 import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material.icons.Icons
+import androidx.compose.material.icons.automirrored.rounded.ArrowForward
 import androidx.compose.material.icons.rounded.BluetoothDisabled
-import androidx.compose.material.icons.rounded.ChevronRight
 import androidx.compose.material.icons.rounded.ExpandLess
 import androidx.compose.material.icons.rounded.ExpandMore
 import androidx.compose.material.icons.rounded.Headphones
 import androidx.compose.material.icons.rounded.Refresh
-import androidx.compose.material.icons.rounded.SettingsBluetooth
 import androidx.compose.material3.*
 import androidx.compose.runtime.*
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
-import androidx.compose.ui.graphics.Brush
-import androidx.compose.ui.graphics.Color
-import androidx.compose.ui.graphics.graphicsLayer
-import androidx.compose.ui.hapticfeedback.HapticFeedbackType
-import androidx.compose.ui.platform.LocalHapticFeedback
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.text.style.TextOverflow
@@ -39,8 +28,6 @@ import com.opensound.oraimo.protocol.ConnectionPhase
 import com.opensound.oraimo.protocol.DeviceState
 import com.opensound.oraimo.protocol.DeviceVisualType
 import com.opensound.oraimo.ui.components.DeviceProductArtwork
-import com.opensound.oraimo.ui.components.LiveAudioWaveBars
-import com.opensound.oraimo.ui.components.OpenSoundBrandMark
 import com.opensound.oraimo.ui.theme.AppTheme
 
 @Composable
@@ -57,7 +44,6 @@ fun DevicePickerScreen(
     onOpenBluetoothSettings: () -> Unit
 ) {
     val colors = AppTheme.colors
-    val haptics = LocalHapticFeedback.current
     val compatible = remember(bondedDevices) {
         bondedDevices.filter { it.profile != null || it.isJieliSpp }
     }
@@ -82,39 +68,21 @@ fun DevicePickerScreen(
                 modifier = Modifier
                     .fillMaxWidth()
                     .statusBarsPadding()
-                    .padding(horizontal = 20.dp, vertical = 16.dp),
+                    .padding(start = 24.dp, end = 12.dp, top = 18.dp, bottom = 10.dp),
                 verticalAlignment = Alignment.CenterVertically,
                 horizontalArrangement = Arrangement.SpaceBetween
             ) {
-                Row(
-                    verticalAlignment = Alignment.CenterVertically,
-                    horizontalArrangement = Arrangement.spacedBy(10.dp)
-                ) {
-                    OpenSoundBrandMark(modifier = Modifier.size(30.dp))
-                    Text(
-                        text = "OpenSound",
-                        style = MaterialTheme.typography.headlineSmall,
-                        color = colors.inkPrimary
+                Text(
+                    text = "OpenSound",
+                    style = MaterialTheme.typography.headlineLarge,
+                    color = colors.inkPrimary
+                )
+                IconButton(onClick = onRefresh, modifier = Modifier.size(48.dp)) {
+                    Icon(
+                        imageVector = Icons.Rounded.Refresh,
+                        contentDescription = "Refresh",
+                        tint = colors.inkSecondary
                     )
-                }
-                Surface(
-                    onClick = {
-                        haptics.performHapticFeedback(HapticFeedbackType.TextHandleMove)
-                        onRefresh()
-                    },
-                    shape = CircleShape,
-                    color = colors.surface,
-                    border = BorderStroke(1.dp, colors.border),
-                    modifier = Modifier.size(44.dp)
-                ) {
-                    Box(contentAlignment = Alignment.Center) {
-                        Icon(
-                            imageVector = Icons.Rounded.Refresh,
-                            contentDescription = "Refresh",
-                            tint = colors.inkPrimary,
-                            modifier = Modifier.size(20.dp)
-                        )
-                    }
                 }
             }
         }
@@ -123,22 +91,19 @@ fun DevicePickerScreen(
             modifier = Modifier
                 .fillMaxSize()
                 .padding(padding),
-            contentPadding = PaddingValues(start = 18.dp, end = 18.dp, top = 4.dp, bottom = 36.dp),
-            verticalArrangement = Arrangement.spacedBy(12.dp)
+            contentPadding = PaddingValues(top = 8.dp, bottom = 36.dp)
         ) {
             if (!hasPermissions) {
                 item {
-                    SimplePromptBlock(
-                        icon = Icons.Rounded.SettingsBluetooth,
-                        title = "Bluetooth permission required",
+                    InlinePrompt(
+                        title = "Allow Bluetooth to find your earbuds",
                         actionLabel = "Allow",
                         onAction = onRequestPermissions
                     )
                 }
             } else if (!bluetoothEnabled) {
                 item {
-                    SimplePromptBlock(
-                        icon = Icons.Rounded.BluetoothDisabled,
+                    InlinePrompt(
                         title = "Bluetooth is off",
                         actionLabel = "Open Bluetooth",
                         onAction = onOpenBluetoothSettings
@@ -148,43 +113,38 @@ fun DevicePickerScreen(
 
             if (deviceState.phase == ConnectionPhase.ERROR) {
                 item {
-                    Surface(
-                        shape = RoundedCornerShape(20.dp),
-                        color = colors.surface,
-                        border = BorderStroke(1.dp, colors.warning.copy(alpha = 0.45f)),
-                        modifier = Modifier.fillMaxWidth()
+                    Column(
+                        modifier = Modifier
+                            .fillMaxWidth()
+                            .padding(horizontal = 24.dp, vertical = 12.dp)
+                            .clip(RoundedCornerShape(18.dp))
+                            .background(colors.deck)
+                            .padding(18.dp),
+                        verticalArrangement = Arrangement.spacedBy(12.dp)
                     ) {
-                        Column(
-                            modifier = Modifier.padding(16.dp),
-                            verticalArrangement = Arrangement.spacedBy(12.dp)
-                        ) {
-                            Text(
-                                text = deviceState.statusMessage,
-                                style = MaterialTheme.typography.bodyMedium,
-                                color = colors.inkPrimary
-                            )
-                            Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-                                Button(
-                                    onClick = onRetry,
-                                    shape = RoundedCornerShape(12.dp),
-                                    colors = ButtonDefaults.buttonColors(
-                                        containerColor = colors.accent,
-                                        contentColor = colors.onAccent
-                                    )
-                                ) {
-                                    Text("Retry")
-                                }
-                                OutlinedButton(
-                                    onClick = onOpenBluetoothSettings,
-                                    shape = RoundedCornerShape(12.dp),
-                                    border = BorderStroke(1.dp, colors.border)
-                                ) {
-                                    Text("Bluetooth", color = colors.inkPrimary)
-                                }
-                                Spacer(modifier = Modifier.weight(1f))
-                                TextButton(onClick = onCancelConnect) {
-                                    Text("Dismiss", color = colors.inkMuted)
-                                }
+                        Text(
+                            text = deviceState.statusMessage,
+                            style = MaterialTheme.typography.bodyMedium,
+                            color = colors.inkPrimary
+                        )
+                        Row(horizontalArrangement = Arrangement.spacedBy(10.dp)) {
+                            Button(
+                                onClick = onRetry,
+                                shape = RoundedCornerShape(999.dp),
+                                colors = ButtonDefaults.buttonColors(
+                                    containerColor = colors.inkPrimary,
+                                    contentColor = colors.canvas
+                                ),
+                                contentPadding = PaddingValues(horizontal = 18.dp, vertical = 8.dp)
+                            ) {
+                                Text("Retry", style = MaterialTheme.typography.labelLarge)
+                            }
+                            TextButton(onClick = onOpenBluetoothSettings) {
+                                Text("Bluetooth", color = colors.inkSecondary)
+                            }
+                            Spacer(modifier = Modifier.weight(1f))
+                            TextButton(onClick = onCancelConnect) {
+                                Text("Dismiss", color = colors.inkMuted)
                             }
                         }
                     }
@@ -194,72 +154,84 @@ fun DevicePickerScreen(
             if (hasPermissions && bluetoothEnabled) {
                 if (compatible.isEmpty()) {
                     item {
-                        SimplePromptBlock(
-                            icon = Icons.Rounded.Headphones,
+                        InlinePrompt(
                             title = "No paired earbuds found",
-                            actionLabel = "Open Bluetooth",
+                            actionLabel = "Bluetooth settings",
                             onAction = onOpenBluetoothSettings
                         )
                     }
                 } else {
-                    items(compatible, key = { it.address }) { dev ->
-                        DeviceCardRow(
+                    itemsIndexed(compatible, key = { _, d -> d.address }) { idx, dev ->
+                        UnboxedDeviceRow(
                             device = dev,
-                            onClick = {
-                                haptics.performHapticFeedback(HapticFeedbackType.TextHandleMove)
-                                onSelectDevice(dev)
-                            }
+                            onClick = { onSelectDevice(dev) }
                         )
+                        if (idx < compatible.lastIndex) {
+                            HorizontalDivider(
+                                color = colors.hairline,
+                                thickness = 0.5.dp,
+                                modifier = Modifier.padding(start = 112.dp, end = 24.dp)
+                            )
+                        }
                     }
                 }
 
                 if (others.isNotEmpty()) {
                     item {
-                        Spacer(modifier = Modifier.height(4.dp))
+                        Spacer(modifier = Modifier.height(16.dp))
                         Row(
                             modifier = Modifier
                                 .fillMaxWidth()
-                                .clip(RoundedCornerShape(12.dp))
                                 .clickable { showOthers = !showOthers }
-                                .padding(horizontal = 6.dp, vertical = 10.dp),
+                                .padding(horizontal = 24.dp, vertical = 14.dp),
                             verticalAlignment = Alignment.CenterVertically,
                             horizontalArrangement = Arrangement.SpaceBetween
                         ) {
                             Text(
                                 text = "Other devices (${others.size})",
                                 style = MaterialTheme.typography.titleSmall,
-                                color = colors.inkSecondary
+                                color = colors.inkMuted
                             )
                             Icon(
                                 imageVector = if (showOthers) Icons.Rounded.ExpandLess else Icons.Rounded.ExpandMore,
                                 contentDescription = null,
-                                tint = colors.inkSecondary
+                                tint = colors.inkMuted,
+                                modifier = Modifier.size(20.dp)
                             )
                         }
                     }
 
                     if (showOthers) {
-                        item {
-                            Surface(
-                                shape = RoundedCornerShape(20.dp),
-                                color = colors.surface,
-                                border = BorderStroke(1.dp, colors.border),
-                                modifier = Modifier.fillMaxWidth()
+                        itemsIndexed(others, key = { _, d -> d.address }) { idx, dev ->
+                            Row(
+                                modifier = Modifier
+                                    .fillMaxWidth()
+                                    .clickable { onSelectDevice(dev) }
+                                    .padding(horizontal = 24.dp, vertical = 14.dp),
+                                verticalAlignment = Alignment.CenterVertically
                             ) {
-                                Column(modifier = Modifier.fillMaxWidth()) {
-                                    others.forEachIndexed { idx, dev ->
-                                        OtherDeviceRow(
-                                            device = dev,
-                                            onClick = { onSelectDevice(dev) }
-                                        )
-                                        if (idx < others.lastIndex) {
-                                            HorizontalDivider(
-                                                color = colors.divider,
-                                                modifier = Modifier.padding(start = 58.dp, end = 16.dp)
-                                            )
-                                        }
-                                    }
-                                }
+                                Icon(
+                                    imageVector = Icons.Rounded.Headphones,
+                                    contentDescription = null,
+                                    tint = colors.inkMuted,
+                                    modifier = Modifier.size(18.dp)
+                                )
+                                Spacer(modifier = Modifier.width(14.dp))
+                                Text(
+                                    text = dev.name,
+                                    style = MaterialTheme.typography.bodyLarge,
+                                    color = colors.inkPrimary,
+                                    maxLines = 1,
+                                    overflow = TextOverflow.Ellipsis,
+                                    modifier = Modifier.weight(1f)
+                                )
+                            }
+                            if (idx < others.lastIndex) {
+                                HorizontalDivider(
+                                    color = colors.hairline,
+                                    thickness = 0.5.dp,
+                                    modifier = Modifier.padding(horizontal = 24.dp)
+                                )
                             }
                         }
                     }
@@ -269,21 +241,14 @@ fun DevicePickerScreen(
                     Box(
                         modifier = Modifier
                             .fillMaxWidth()
-                            .padding(top = 6.dp),
+                            .padding(top = 18.dp),
                         contentAlignment = Alignment.Center
                     ) {
                         TextButton(onClick = onOpenBluetoothSettings) {
-                            Icon(
-                                imageVector = Icons.Rounded.SettingsBluetooth,
-                                contentDescription = null,
-                                modifier = Modifier.size(17.dp),
-                                tint = colors.inkSecondary
-                            )
-                            Spacer(modifier = Modifier.width(6.dp))
                             Text(
-                                text = "Bluetooth settings",
+                                text = "Pair in Bluetooth settings",
                                 style = MaterialTheme.typography.bodyMedium,
-                                color = colors.inkSecondary
+                                color = colors.inkMuted
                             )
                         }
                     }
@@ -294,133 +259,61 @@ fun DevicePickerScreen(
 }
 
 @Composable
-private fun DeviceCardRow(
+private fun UnboxedDeviceRow(
     device: BondedBtDevice,
     onClick: () -> Unit
 ) {
     val colors = AppTheme.colors
-    val interactionSource = remember { MutableInteractionSource() }
-    val pressed by interactionSource.collectIsPressedAsState()
-    val scale by animateFloatAsState(
-        targetValue = if (pressed) 0.975f else 1f,
-        animationSpec = tween(140),
-        label = "device_row_scale"
-    )
     val visualType = device.profile?.visualType ?: DeviceVisualType.SPACEBUDS
 
-    Surface(
-        modifier = Modifier
-            .fillMaxWidth()
-            .graphicsLayer(scaleX = scale, scaleY = scale)
-            .clip(RoundedCornerShape(22.dp))
-            .clickable(interactionSource = interactionSource, indication = null, onClick = onClick),
-        shape = RoundedCornerShape(22.dp),
-        color = colors.surface,
-        border = BorderStroke(
-            width = if (device.isAudioConnected) 1.5.dp else 1.dp,
-            color = if (device.isAudioConnected) colors.accent.copy(alpha = 0.55f) else colors.border
-        ),
-        shadowElevation = if (!colors.isDark && device.isAudioConnected) 3.dp else 0.dp
-    ) {
-        Row(
-            modifier = Modifier
-                .fillMaxWidth()
-                .padding(horizontal = 14.dp, vertical = 14.dp),
-            verticalAlignment = Alignment.CenterVertically
-        ) {
-            DeviceProductArtwork(
-                visualType = visualType,
-                contentDescription = device.name,
-                modifier = Modifier.size(if (device.isAudioConnected) 68.dp else 62.dp),
-                cornerRadius = 16.dp
-            )
-            Spacer(modifier = Modifier.width(15.dp))
-            Column(modifier = Modifier.weight(1f)) {
-                Text(
-                    text = device.name,
-                    style = MaterialTheme.typography.titleMedium,
-                    color = colors.inkPrimary,
-                    maxLines = 1,
-                    overflow = TextOverflow.Ellipsis
-                )
-                if (device.isAudioConnected) {
-                    Spacer(modifier = Modifier.height(5.dp))
-                    Row(
-                        verticalAlignment = Alignment.CenterVertically,
-                        horizontalArrangement = Arrangement.spacedBy(6.dp),
-                        modifier = Modifier
-                            .clip(RoundedCornerShape(999.dp))
-                            .background(colors.accentSoft)
-                            .padding(horizontal = 9.dp, vertical = 3.dp)
-                    ) {
-                        LiveAudioWaveBars(color = colors.accent)
-                        Text(
-                            text = "Connected",
-                            style = MaterialTheme.typography.labelMedium,
-                            color = colors.accent
-                        )
-                    }
-                }
-            }
-            Spacer(modifier = Modifier.width(8.dp))
-            Box(
-                modifier = Modifier
-                    .size(32.dp)
-                    .clip(CircleShape)
-                    .background(if (device.isAudioConnected) colors.accentSoft else colors.surfaceSubtle),
-                contentAlignment = Alignment.Center
-            ) {
-                Icon(
-                    imageVector = Icons.Rounded.ChevronRight,
-                    contentDescription = null,
-                    tint = if (device.isAudioConnected) colors.accent else colors.inkSecondary,
-                    modifier = Modifier.size(18.dp)
-                )
-            }
-        }
-    }
-}
-
-@Composable
-private fun OtherDeviceRow(
-    device: BondedBtDevice,
-    onClick: () -> Unit
-) {
-    val colors = AppTheme.colors
     Row(
         modifier = Modifier
             .fillMaxWidth()
             .clickable(onClick = onClick)
-            .padding(horizontal = 16.dp, vertical = 14.dp),
+            .padding(horizontal = 24.dp, vertical = 18.dp),
         verticalAlignment = Alignment.CenterVertically
     ) {
-        Box(
-            modifier = Modifier
-                .size(34.dp)
-                .clip(RoundedCornerShape(10.dp))
-                .background(colors.surfaceSubtle),
-            contentAlignment = Alignment.Center
-        ) {
-            Icon(
-                imageVector = Icons.Rounded.Headphones,
-                contentDescription = null,
-                tint = colors.inkSecondary,
-                modifier = Modifier.size(18.dp)
-            )
-        }
-        Spacer(modifier = Modifier.width(12.dp))
-        Text(
-            text = device.name,
-            style = MaterialTheme.typography.bodyLarge,
-            color = colors.inkPrimary,
-            maxLines = 1,
-            overflow = TextOverflow.Ellipsis,
-            modifier = Modifier.weight(1f)
+        DeviceProductArtwork(
+            visualType = visualType,
+            contentDescription = device.name,
+            modifier = Modifier.size(72.dp),
+            cornerRadius = 18.dp,
+            blendToCanvas = true
         )
+        Spacer(modifier = Modifier.width(18.dp))
+        Column(modifier = Modifier.weight(1f)) {
+            Text(
+                text = device.name,
+                style = MaterialTheme.typography.titleLarge,
+                color = colors.inkPrimary,
+                maxLines = 1,
+                overflow = TextOverflow.Ellipsis
+            )
+            if (device.isAudioConnected) {
+                Spacer(modifier = Modifier.height(4.dp))
+                Row(
+                    verticalAlignment = Alignment.CenterVertically,
+                    horizontalArrangement = Arrangement.spacedBy(6.dp)
+                ) {
+                    Box(
+                        modifier = Modifier
+                            .size(6.dp)
+                            .clip(CircleShape)
+                            .background(colors.accent)
+                    )
+                    Text(
+                        text = "Connected",
+                        style = MaterialTheme.typography.labelMedium,
+                        color = colors.accent
+                    )
+                }
+            }
+        }
         Icon(
-            imageVector = Icons.Rounded.ChevronRight,
+            imageVector = Icons.AutoMirrored.Rounded.ArrowForward,
             contentDescription = null,
-            tint = colors.inkMuted
+            tint = if (device.isAudioConnected) colors.inkPrimary else colors.inkMuted,
+            modifier = Modifier.size(18.dp)
         )
     }
 }
@@ -438,106 +331,80 @@ private fun ConnectingView(
             .background(colors.canvas)
             .statusBarsPadding()
             .navigationBarsPadding()
-            .padding(horizontal = 24.dp),
+            .padding(horizontal = 28.dp),
         contentAlignment = Alignment.Center
     ) {
         Column(
             horizontalAlignment = Alignment.CenterHorizontally,
-            verticalArrangement = Arrangement.spacedBy(20.dp)
+            verticalArrangement = Arrangement.spacedBy(22.dp)
         ) {
-            Box(contentAlignment = Alignment.Center) {
-                Box(
-                    modifier = Modifier
-                        .size(230.dp)
-                        .background(
-                            Brush.radialGradient(
-                                colors = listOf(colors.accentGlow, Color.Transparent)
-                            )
-                        )
-                )
-                DeviceProductArtwork(
-                    visualType = visualType,
-                    contentDescription = deviceName,
-                    modifier = Modifier.size(204.dp),
-                    cornerRadius = 28.dp,
-                    elevatedInLight = true
-                )
-            }
-            CircularProgressIndicator(
-                modifier = Modifier.size(26.dp),
-                strokeWidth = 2.5.dp,
-                color = colors.accent,
-                trackColor = colors.surfaceSubtle
+            DeviceProductArtwork(
+                visualType = visualType,
+                contentDescription = deviceName,
+                modifier = Modifier.size(220.dp),
+                cornerRadius = 28.dp,
+                blendToCanvas = true
             )
             Text(
                 text = deviceName,
-                style = MaterialTheme.typography.titleLarge,
+                style = MaterialTheme.typography.headlineSmall,
                 color = colors.inkPrimary,
                 textAlign = TextAlign.Center,
                 maxLines = 1,
                 overflow = TextOverflow.Ellipsis
             )
-            OutlinedButton(
-                onClick = onCancel,
-                shape = RoundedCornerShape(14.dp),
-                border = BorderStroke(1.dp, colors.border)
-            ) {
-                Text("Cancel", color = colors.inkSecondary)
+            LinearProgressIndicator(
+                modifier = Modifier
+                    .width(96.dp)
+                    .height(2.5.dp)
+                    .clip(CircleShape),
+                color = colors.accent,
+                trackColor = colors.pill
+            )
+            Spacer(modifier = Modifier.height(8.dp))
+            TextButton(onClick = onCancel) {
+                Text("Cancel", color = colors.inkMuted)
             }
         }
     }
 }
 
 @Composable
-private fun SimplePromptBlock(
-    icon: androidx.compose.ui.graphics.vector.ImageVector,
+private fun InlinePrompt(
     title: String,
     actionLabel: String,
     onAction: () -> Unit
 ) {
     val colors = AppTheme.colors
-    Surface(
-        shape = RoundedCornerShape(22.dp),
-        color = colors.surface,
-        border = BorderStroke(1.dp, colors.border),
-        modifier = Modifier.fillMaxWidth()
+    Column(
+        modifier = Modifier
+            .fillMaxWidth()
+            .padding(horizontal = 24.dp, vertical = 28.dp),
+        horizontalAlignment = Alignment.CenterHorizontally,
+        verticalArrangement = Arrangement.spacedBy(16.dp)
     ) {
-        Column(
-            modifier = Modifier.padding(22.dp),
-            horizontalAlignment = Alignment.CenterHorizontally,
-            verticalArrangement = Arrangement.spacedBy(14.dp)
+        Icon(
+            imageVector = Icons.Rounded.BluetoothDisabled,
+            contentDescription = null,
+            tint = colors.inkMuted,
+            modifier = Modifier.size(28.dp)
+        )
+        Text(
+            text = title,
+            style = MaterialTheme.typography.titleMedium,
+            color = colors.inkPrimary,
+            textAlign = TextAlign.Center
+        )
+        Button(
+            onClick = onAction,
+            shape = RoundedCornerShape(999.dp),
+            colors = ButtonDefaults.buttonColors(
+                containerColor = colors.inkPrimary,
+                contentColor = colors.canvas
+            ),
+            contentPadding = PaddingValues(horizontal = 24.dp, vertical = 12.dp)
         ) {
-            Box(
-                modifier = Modifier
-                    .size(48.dp)
-                    .clip(CircleShape)
-                    .background(colors.accentSoft),
-                contentAlignment = Alignment.Center
-            ) {
-                Icon(
-                    imageVector = icon,
-                    contentDescription = null,
-                    tint = colors.accent,
-                    modifier = Modifier.size(24.dp)
-                )
-            }
-            Text(
-                text = title,
-                style = MaterialTheme.typography.titleMedium,
-                color = colors.inkPrimary,
-                textAlign = TextAlign.Center
-            )
-            Button(
-                onClick = onAction,
-                shape = RoundedCornerShape(12.dp),
-                colors = ButtonDefaults.buttonColors(
-                    containerColor = colors.accent,
-                    contentColor = colors.onAccent
-                ),
-                modifier = Modifier.height(44.dp)
-            ) {
-                Text(actionLabel, fontWeight = FontWeight.SemiBold)
-            }
+            Text(actionLabel, fontWeight = FontWeight.SemiBold)
         }
     }
 }

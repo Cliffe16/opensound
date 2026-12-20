@@ -11,10 +11,13 @@ import android.provider.Settings
 import androidx.lifecycle.AndroidViewModel
 import androidx.lifecycle.viewModelScope
 import com.opensound.oraimo.bluetooth.BluetoothAudioRouter
+import com.opensound.oraimo.bluetooth.CachedSppRoute
 import com.opensound.oraimo.bluetooth.EarbudFinderAudio
 import com.opensound.oraimo.bluetooth.FinderChannel
 import com.opensound.oraimo.bluetooth.OraimoSppClient
 import com.opensound.oraimo.protocol.*
+import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.Job
 import kotlinx.coroutines.delay
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.StateFlow
@@ -40,6 +43,17 @@ class MainViewModel(application: Application) : AndroidViewModel(application) {
 
     private val client = OraimoSppClient(
         localPhoneNameProvider = { runCatching { bluetoothAdapter?.name }.getOrNull() },
+        loadCachedRoute = { mac ->
+            val raw = prefs.getString("spp_route_$mac", null) ?: return@OraimoSppClient null
+            val parts = raw.split("|")
+            if (parts.size == 2) CachedSppRoute(parts[0], parts[1] == "1") else null
+        },
+        saveCachedRoute = { mac, route ->
+            prefs.edit().putString("spp_route_$mac", "${route.uuid}|${if (route.secure) "1" else "0"}").apply()
+        },
+        shouldAutoRestoreDualDevice = { mac ->
+            prefs.getBoolean("dual_pref_$mac", false)
+        },
         onRequestAudioRoute = { device ->
             audioRouter.ensureAudioConnected(device)
         },
@@ -62,6 +76,8 @@ class MainViewModel(application: Application) : AndroidViewModel(application) {
     val bluetoothEnabled: StateFlow<Boolean> = _bluetoothEnabled.asStateFlow()
 
     private var lastSelectedDevice: BondedBtDevice? = null
+    private var refreshJob: Job? = null
+    private var autoConnectAttempted = false
 
     init {
         loadCustomPresets()
@@ -78,49 +94,62 @@ class MainViewModel(application: Application) : AndroidViewModel(application) {
     }
 
     fun refreshBondedDevices() {
-        val adapter = bluetoothAdapter
-        _bluetoothEnabled.value = adapter?.isEnabled == true
-        if (adapter == null || !adapter.isEnabled) {
-            _bondedDevices.value = emptyList()
-            return
-        }
+        refreshJob?.cancel()
+        refreshJob = viewModelScope.launch(Dispatchers.IO) {
+            val adapter = bluetoothAdapter
+            val enabled = adapter?.isEnabled == true
+            _bluetoothEnabled.value = enabled
+            if (adapter == null || !enabled) {
+                _bondedDevices.value = emptyList()
+                return@launch
+            }
 
-        val audioConnected = audioRouter.a2dpConnectedAddresses.value
-        val bonded = runCatching { adapter.bondedDevices }.getOrNull().orEmpty()
-        val mapped = bonded.mapNotNull { dev ->
-            val name = runCatching { dev.name }.getOrNull() ?: return@mapNotNull null
-            val uuids = runCatching { dev.uuids?.map { it.uuid.toString().lowercase() } }
-                .getOrNull()
-                .orEmpty()
-            val profile = OraimoDeviceCatalog.matchByName(name)
-            val isJieli = OraimoDeviceCatalog.isLikelyJieliSpp(name, uuids)
-            val hasSpp = uuids.contains(OraimoDeviceCatalog.UUID_SPP) ||
-                uuids.contains(OraimoDeviceCatalog.UUID_JIELI_SPP) ||
-                uuids.contains(OraimoDeviceCatalog.UUID_ORAIMO_SPP)
-            val isAudio = audioConnected.contains(dev.address.uppercase()) ||
-                audioRouter.isAudioConnected(dev.address)
-            BondedBtDevice(
-                name = name,
-                address = dev.address,
-                uuids = uuids,
-                profile = profile,
-                isJieliSpp = isJieli,
-                hasClassicSpp = hasSpp,
-                isAudioConnected = isAudio
+            val audioConnected = audioRouter.a2dpConnectedAddresses.value
+            val bonded = runCatching { adapter.bondedDevices }.getOrNull().orEmpty()
+            val mapped = bonded.mapNotNull { dev ->
+                val name = runCatching { dev.name }.getOrNull() ?: return@mapNotNull null
+                val uuids = runCatching { dev.uuids?.map { it.uuid.toString().lowercase() } }
+                    .getOrNull()
+                    .orEmpty()
+                val profile = OraimoDeviceCatalog.matchByName(name)
+                val isJieli = OraimoDeviceCatalog.isLikelyJieliSpp(name, uuids)
+                val hasSpp = uuids.contains(OraimoDeviceCatalog.UUID_SPP) ||
+                    uuids.contains(OraimoDeviceCatalog.UUID_JIELI_SPP) ||
+                    uuids.contains(OraimoDeviceCatalog.UUID_ORAIMO_SPP)
+                val isAudio = audioConnected.contains(dev.address.uppercase())
+                BondedBtDevice(
+                    name = name,
+                    address = dev.address,
+                    uuids = uuids,
+                    profile = profile,
+                    isJieliSpp = isJieli,
+                    hasClassicSpp = hasSpp,
+                    isAudioConnected = isAudio
+                )
+            }.sortedWith(
+                compareByDescending<BondedBtDevice> { it.isAudioConnected && it.isJieliSpp }
+                    .thenByDescending { it.profile != null }
+                    .thenByDescending { it.isJieliSpp }
+                    .thenByDescending { it.isAudioConnected }
+                    .thenByDescending { it.hasClassicSpp }
+                    .thenBy { it.name.lowercase() }
             )
-        }.sortedWith(
-            compareByDescending<BondedBtDevice> { it.isAudioConnected && it.isJieliSpp }
-                .thenByDescending { it.profile != null }
-                .thenByDescending { it.isJieliSpp }
-                .thenByDescending { it.isAudioConnected }
-                .thenByDescending { it.hasClassicSpp }
-                .thenBy { it.name.lowercase() }
-        )
 
-        _bondedDevices.value = mapped
+            _bondedDevices.value = mapped
+
+            // Auto-connect immediately on launch if a compatible device is already playing audio
+            if (!autoConnectAttempted && deviceState.value.phase == ConnectionPhase.DISCONNECTED) {
+                val activeCompatible = mapped.firstOrNull { it.isAudioConnected && (it.profile != null || it.isJieliSpp) }
+                if (activeCompatible != null) {
+                    autoConnectAttempted = true
+                    connect(activeCompatible)
+                }
+            }
+        }
     }
 
     fun connect(bonded: BondedBtDevice) {
+        autoConnectAttempted = true
         val adapter = bluetoothAdapter ?: return
         val btDevice: BluetoothDevice = runCatching { adapter.getRemoteDevice(bonded.address) }.getOrNull()
             ?: return
@@ -129,12 +158,10 @@ class MainViewModel(application: Application) : AndroidViewModel(application) {
         val audioConnected = audioRouter.isAudioConnected(bonded.address)
         client.connect(btDevice, profile, audioConnected)
 
-        // Check audio state again briefly after profile connect attempt
-        viewModelScope.launch {
-            delay(1200)
+        viewModelScope.launch(Dispatchers.IO) {
+            delay(1000)
             audioRouter.refreshConnectedAudioDevices()
-            val nowAudio = audioRouter.isAudioConnected(bonded.address)
-            client.updateAudioConnected(nowAudio)
+            client.updateAudioConnected(audioRouter.isAudioConnected(bonded.address))
         }
     }
 
@@ -155,8 +182,8 @@ class MainViewModel(application: Application) : AndroidViewModel(application) {
             if (btDevice != null) {
                 val accepted = audioRouter.ensureAudioConnected(btDevice)
                 if (accepted) {
-                    viewModelScope.launch {
-                        delay(1500)
+                    viewModelScope.launch(Dispatchers.IO) {
+                        delay(1200)
                         audioRouter.refreshConnectedAudioDevices()
                         val connected = audioRouter.isAudioConnected(addr)
                         client.updateAudioConnected(connected)
@@ -181,17 +208,20 @@ class MainViewModel(application: Application) : AndroidViewModel(application) {
     }
 
     fun disconnect() {
+        autoConnectAttempted = true
         finderAudio.stop()
         client.disconnect()
     }
 
     fun refreshDeviceState() {
-        audioRouter.refreshConnectedAudioDevices()
-        val addr = deviceState.value.connectedAddress
-        if (addr.isNotBlank()) {
-            client.updateAudioConnected(audioRouter.isAudioConnected(addr))
+        viewModelScope.launch(Dispatchers.IO) {
+            audioRouter.refreshConnectedAudioDevices()
+            val addr = deviceState.value.connectedAddress
+            if (addr.isNotBlank()) {
+                client.updateAudioConnected(audioRouter.isAudioConnected(addr))
+            }
+            client.refreshAll()
         }
-        client.refreshAll()
     }
 
     // ── ANC / Noise Control ──────────────────────────────────────
@@ -200,13 +230,9 @@ class MainViewModel(application: Application) : AndroidViewModel(application) {
 
     // ── Equalizer ────────────────────────────────────────────────
 
-    fun applyEqPreset(preset: EqPreset) {
-        client.setEq(preset.modeIndex, preset.bands)
-    }
+    fun applyEqPreset(preset: EqPreset) = client.setEq(preset.modeIndex, preset.bands)
 
-    fun applyCustomEqBands(bands: List<Int>) {
-        client.setEq(modeIndex = 6, bands = bands)
-    }
+    fun applyCustomEqBands(bands: List<Int>) = client.setEq(modeIndex = 6, bands = bands)
 
     fun saveCustomEqPreset(name: String, bands: List<Int>) {
         val cleanName = name.trim().replace("|", "").replace(";", "")
@@ -293,7 +319,13 @@ class MainViewModel(application: Application) : AndroidViewModel(application) {
 
     fun setGameMode(enabled: Boolean) = client.setGameMode(enabled)
     fun setDeviceName(name: String) = client.setDeviceName(name)
-    fun setDualDeviceEnabled(enabled: Boolean) = client.setDualDeviceEnabled(enabled)
+    fun setDualDeviceEnabled(enabled: Boolean) {
+        val mac = deviceState.value.connectedAddress.uppercase()
+        if (mac.isNotEmpty()) {
+            prefs.edit().putBoolean("dual_pref_$mac", enabled).apply()
+        }
+        client.setDualDeviceEnabled(enabled)
+    }
     fun refreshDualDeviceList() = client.refreshDualDeviceList()
     fun connectDualDevice(mac: String) = client.dualDeviceAction(mac, 2)
     fun disconnectDualDevice(mac: String) = client.dualDeviceAction(mac, 1)
@@ -308,21 +340,13 @@ class MainViewModel(application: Application) : AndroidViewModel(application) {
     fun setInEarDetection(enabled: Boolean) =
         client.setCustomToggle(OraimoCustomCmd.IN_EAR_DETECTION, enabled)
 
-    // ── Find My Earbuds (Safe Local Stereo Chime) ────────────────
+    // ── Find My Earbuds ──────────────────────────────────────────
 
-    fun startFinderChime(channel: FinderChannel) {
-        finderAudio.start(channel)
-    }
-
-    fun stopFinderChime() {
-        finderAudio.stop()
-    }
+    fun startFinderChime(channel: FinderChannel) = finderAudio.start(channel)
+    fun stopFinderChime() = finderAudio.stop()
 
     fun onHostPaused() {
-        // Always stop the loud chime and restore original media volume if user leaves the app
-        if (finderAudio.isRinging.value) {
-            finderAudio.stop()
-        }
+        if (finderAudio.isRinging.value) finderAudio.stop()
     }
 
     override fun onCleared() {

@@ -2,6 +2,19 @@
 
 Notable changes to OpenSound are listed here.
 
+## [0.5.0] - 2026-12-20
+
+### Added
+- **Background Dual-device auto-restore**: Saves your Dual-device preference per device and automatically re-enables multipoint (`0x0A 0x02`) via a lightweight Bluetooth A2DP connection receiver whenever your earbuds reconnect, even when OpenSound is closed.
+- **Instant auto-connect**: Opens straight into your active earbuds on launch if media audio is already connected.
+- **1-tap Dual-device and EQ presets on Home**: Switch EQ presets or toggle Dual-device directly from the bottom Home deck without digging into submenus.
+- **Interactive vertical Graphic EQ**: Drag directly across the frequency curve and vertical fader rails with per-dB haptic feedback and live frequency readouts.
+- **Bundled `Plus Jakarta Sans` typography**: Replaces default Android system font across all screens.
+
+### Changed
+- **Performance and release optimization**: Moved paired-device scanning off the main thread onto `Dispatchers.IO`, cached the working SPP UUID route per device MAC, trimmed handshake and sync delays, downscaled all 10 hardware renders from `1024x1024` (~420 KB each) to `480x480` (~14 KB each), and enabled R8 minification and resource shrinking on release builds.
+- **Sleek unboxed UI**: Replaced bordered cards, circular icon frames, and stock Material switches and sliders with pure canvas surfaces (`#090A0D` dark / `#FFFFFF` light), circular battery ring gauges, custom spring-animated switches and sliding pills, and hairline Settings rows.
+
 ## [0.4.0] - 2026-12-18
 
 ### Changed

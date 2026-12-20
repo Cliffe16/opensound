@@ -1,20 +1,28 @@
 package com.opensound.oraimo.ui.components
 
+import androidx.compose.animation.animateColorAsState
 import androidx.compose.animation.core.FastOutSlowInEasing
-import androidx.compose.animation.core.RepeatMode
-import androidx.compose.animation.core.animateFloat
-import androidx.compose.animation.core.infiniteRepeatable
-import androidx.compose.animation.core.rememberInfiniteTransition
+import androidx.compose.animation.core.Spring
+import androidx.compose.animation.core.animateDpAsState
+import androidx.compose.animation.core.animateFloatAsState
+import androidx.compose.animation.core.spring
 import androidx.compose.animation.core.tween
 import androidx.compose.foundation.Canvas
 import androidx.compose.foundation.Image
 import androidx.compose.foundation.background
-import androidx.compose.foundation.layout.Box
-import androidx.compose.foundation.layout.fillMaxSize
-import androidx.compose.foundation.layout.size
+import androidx.compose.foundation.clickable
+import androidx.compose.foundation.interaction.MutableInteractionSource
+import androidx.compose.foundation.layout.*
+import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.shape.RoundedCornerShape
+import androidx.compose.material.icons.Icons
+import androidx.compose.material.icons.rounded.Bolt
+import androidx.compose.material3.Icon
+import androidx.compose.material3.MaterialTheme
+import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.getValue
+import androidx.compose.runtime.remember
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
@@ -29,8 +37,10 @@ import androidx.compose.ui.graphics.StrokeCap
 import androidx.compose.ui.graphics.drawscope.Stroke
 import androidx.compose.ui.layout.ContentScale
 import androidx.compose.ui.res.painterResource
+import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.dp
+import androidx.compose.ui.unit.sp
 import com.opensound.oraimo.R
 import com.opensound.oraimo.protocol.DeviceVisualType
 import com.opensound.oraimo.ui.theme.AppTheme
@@ -48,79 +58,22 @@ fun productDrawableRes(visualType: DeviceVisualType): Int = when (visualType) {
     DeviceVisualType.SPEAKER -> R.drawable.device_speaker
 }
 
-/**
- * Compact acoustic brand mark matching the OpenSound launcher icon.
- */
-@Composable
-fun OpenSoundBrandMark(modifier: Modifier = Modifier.size(30.dp)) {
-    val colors = AppTheme.colors
-    Canvas(modifier = modifier) {
-        val w = size.width
-        val h = size.height
-        val stroke = w * 0.095f
-        val pad = stroke * 1.15f
-        val arcSize = Size(w - pad * 2f, h - pad * 2f)
-
-        drawArc(
-            color = colors.accent,
-            startAngle = -30f,
-            sweepAngle = 315f,
-            useCenter = false,
-            topLeft = Offset(pad, pad),
-            size = arcSize,
-            style = Stroke(width = stroke, cap = StrokeCap.Round)
-        )
-        drawCircle(
-            color = colors.accent,
-            radius = stroke * 0.52f,
-            center = Offset(w * 0.77f, h * 0.23f)
-        )
-        val barStroke = w * 0.088f
-        drawLine(
-            color = colors.inkPrimary,
-            start = Offset(w * 0.35f, h * 0.41f),
-            end = Offset(w * 0.35f, h * 0.59f),
-            strokeWidth = barStroke,
-            cap = StrokeCap.Round
-        )
-        drawLine(
-            color = colors.accent,
-            start = Offset(w * 0.50f, h * 0.33f),
-            end = Offset(w * 0.50f, h * 0.67f),
-            strokeWidth = barStroke,
-            cap = StrokeCap.Round
-        )
-        drawLine(
-            color = colors.inkPrimary,
-            start = Offset(w * 0.65f, h * 0.41f),
-            end = Offset(w * 0.65f, h * 0.59f),
-            strokeWidth = barStroke,
-            cap = StrokeCap.Round
-        )
-    }
-}
-
-/**
- * Hardware product artwork presented on a clean studio stage:
- * in dark mode it blends softly into the smoked obsidian canvas;
- * in light mode it sits inside a framed studio stage with a soft natural shadow.
- */
 @Composable
 fun DeviceProductArtwork(
     visualType: DeviceVisualType,
     contentDescription: String,
     modifier: Modifier = Modifier,
     cornerRadius: Dp = 24.dp,
-    elevatedInLight: Boolean = false
+    blendToCanvas: Boolean = true
 ) {
     val colors = AppTheme.colors
     val shape = RoundedCornerShape(cornerRadius)
-    val shadowMod = if (!colors.isDark && elevatedInLight) {
+    val shadowMod = if (!colors.isDark && blendToCanvas) {
         Modifier.shadow(
-            elevation = 14.dp,
+            elevation = 16.dp,
             shape = shape,
-            ambientColor = Color.Black.copy(alpha = 0.14f),
-            spotColor = Color.Black.copy(alpha = 0.18f)
+            ambientColor = Color.Black.copy(alpha = 0.10f),
+            spotColor = Color.Black.copy(alpha = 0.16f)
         )
     } else {
         Modifier
@@ -139,7 +92,7 @@ fun DeviceProductArtwork(
             contentScale = ContentScale.Crop,
             modifier = Modifier.fillMaxSize()
         )
-        if (colors.isDark) {
+        if (colors.isDark && blendToCanvas) {
             Box(
                 modifier = Modifier
                     .fillMaxSize()
@@ -147,8 +100,8 @@ fun DeviceProductArtwork(
                         Brush.radialGradient(
                             colorStops = arrayOf(
                                 0.0f to Color.Transparent,
-                                0.68f to Color.Transparent,
-                                1.0f to colors.canvas.copy(alpha = 0.72f)
+                                0.62f to Color.Transparent,
+                                1.0f to colors.canvas
                             )
                         )
                     )
@@ -158,69 +111,173 @@ fun DeviceProductArtwork(
 }
 
 /**
- * Animated 3-bar audio wave for actively connected audio devices.
+ * Sleek custom compact toggle switch (46x26dp, spring thumb slide — replaces clunky Material Switch).
  */
 @Composable
-fun LiveAudioWaveBars(
-    color: Color = AppTheme.colors.accent,
-    modifier: Modifier = Modifier.size(width = 14.dp, height = 12.dp)
+fun SleekToggleSwitch(
+    checked: Boolean,
+    onCheckedChange: (Boolean) -> Unit,
+    modifier: Modifier = Modifier
 ) {
-    val transition = rememberInfiniteTransition(label = "live_wave")
-    val b1 by transition.animateFloat(
-        initialValue = 0.35f,
-        targetValue = 0.95f,
-        animationSpec = infiniteRepeatable(tween(520, easing = FastOutSlowInEasing), RepeatMode.Reverse),
-        label = "b1"
+    val colors = AppTheme.colors
+    val trackColor by animateColorAsState(
+        targetValue = if (checked) colors.accent else colors.pill,
+        animationSpec = tween(180),
+        label = "switch_track"
     )
-    val b2 by transition.animateFloat(
-        initialValue = 0.95f,
-        targetValue = 0.30f,
-        animationSpec = infiniteRepeatable(tween(420, easing = FastOutSlowInEasing), RepeatMode.Reverse),
-        label = "b2"
+    val thumbOffset by animateDpAsState(
+        targetValue = if (checked) 22.dp else 3.dp,
+        animationSpec = spring(
+            dampingRatio = Spring.DampingRatioNoBouncy,
+            stiffness = Spring.StiffnessMedium
+        ),
+        label = "switch_thumb"
     )
-    val b3 by transition.animateFloat(
-        initialValue = 0.45f,
-        targetValue = 0.85f,
-        animationSpec = infiniteRepeatable(tween(600, easing = FastOutSlowInEasing), RepeatMode.Reverse),
-        label = "b3"
+
+    Box(
+        modifier = modifier
+            .size(width = 46.dp, height = 26.dp)
+            .clip(CircleShape)
+            .background(trackColor)
+            .clickable(
+                interactionSource = remember { MutableInteractionSource() },
+                indication = null
+            ) { onCheckedChange(!checked) },
+        contentAlignment = Alignment.CenterStart
+    ) {
+        Box(
+            modifier = Modifier
+                .offset(x = thumbOffset)
+                .size(20.dp)
+                .shadow(2.dp, CircleShape)
+                .clip(CircleShape)
+                .background(if (checked) colors.onAccent else Color.White)
+        )
+    }
+}
+
+/**
+ * Circular precision battery gauge ring with hardware-matched icon and large tabular percentage.
+ */
+@Composable
+fun BatteryRingGauge(
+    label: String,
+    percent: Int,
+    charging: Boolean,
+    icon: @Composable () -> Unit,
+    modifier: Modifier = Modifier
+) {
+    val colors = AppTheme.colors
+    val animatedSweep by animateFloatAsState(
+        targetValue = (percent.coerceIn(0, 100) / 100f) * 360f,
+        animationSpec = tween(420, easing = FastOutSlowInEasing),
+        label = "ring_sweep"
     )
-    Canvas(modifier = modifier) {
-        val barW = size.width * 0.20f
-        val heights = floatArrayOf(b1, b2, b3)
-        val xs = floatArrayOf(size.width * 0.16f, size.width * 0.50f, size.width * 0.84f)
-        for (i in 0..2) {
-            val h = size.height * heights[i]
-            val top = (size.height - h) / 2f
-            drawLine(
-                color = color,
-                start = Offset(xs[i], top),
-                end = Offset(xs[i], top + h),
-                strokeWidth = barW,
-                cap = StrokeCap.Round
+    val ringColor = when {
+        percent <= 15 -> colors.danger
+        percent <= 30 -> colors.warning
+        else -> colors.accent
+    }
+
+    Column(
+        modifier = modifier,
+        horizontalAlignment = Alignment.CenterHorizontally,
+        verticalArrangement = Arrangement.spacedBy(8.dp)
+    ) {
+        Box(
+            modifier = Modifier.size(56.dp),
+            contentAlignment = Alignment.Center
+        ) {
+            Canvas(modifier = Modifier.fillMaxSize()) {
+                val stroke = 3.2.dp.toPx()
+                val pad = stroke / 2f
+                val arcSize = Size(size.width - stroke, size.height - stroke)
+                drawArc(
+                    color = colors.pill,
+                    startAngle = 0f,
+                    sweepAngle = 360f,
+                    useCenter = false,
+                    topLeft = Offset(pad, pad),
+                    size = arcSize,
+                    style = Stroke(width = stroke)
+                )
+                drawArc(
+                    color = ringColor,
+                    startAngle = -90f,
+                    sweepAngle = animatedSweep,
+                    useCenter = false,
+                    topLeft = Offset(pad, pad),
+                    size = arcSize,
+                    style = Stroke(width = stroke, cap = StrokeCap.Round)
+                )
+            }
+            icon()
+            if (charging) {
+                Icon(
+                    imageVector = Icons.Rounded.Bolt,
+                    contentDescription = "Charging",
+                    tint = colors.accent,
+                    modifier = Modifier
+                        .align(Alignment.BottomEnd)
+                        .size(16.dp)
+                        .clip(CircleShape)
+                        .background(colors.canvas)
+                )
+            }
+        }
+        Column(horizontalAlignment = Alignment.CenterHorizontally) {
+            Text(
+                text = "$percent%",
+                fontSize = 19.sp,
+                fontWeight = FontWeight.SemiBold,
+                style = MaterialTheme.typography.titleLarge.copy(fontFeatureSettings = "tnum"),
+                color = colors.inkPrimary
+            )
+            Text(
+                text = label,
+                style = MaterialTheme.typography.labelMedium,
+                color = colors.inkSecondary
             )
         }
     }
 }
 
 /**
- * Subtle filled EQ curve preview for the Home Equalizer card.
+ * Live smooth animated EQ curve for the Home acoustic dock.
  */
 @Composable
-fun MiniEqSparkline(
+fun SmoothEqCurve(
     bands: List<Int>,
-    modifier: Modifier = Modifier.size(width = 72.dp, height = 28.dp)
+    modifier: Modifier = Modifier
 ) {
     val colors = AppTheme.colors
     val safe = if (bands.size >= 2) bands else listOf(0, 0, 0, 0, 0, 0, 0)
+    val animatedBands = safe.mapIndexed { idx, db ->
+        val animated by animateFloatAsState(
+            targetValue = db.coerceIn(-10, 10).toFloat(),
+            animationSpec = tween(200, easing = FastOutSlowInEasing),
+            label = "home_eq_$idx"
+        )
+        animated
+    }
+
     Canvas(modifier = modifier) {
         val w = size.width
         val h = size.height
-        val padY = 4.dp.toPx()
+        val padY = 8.dp.toPx()
         val usableH = (h - padY * 2f).coerceAtLeast(1f)
-        val stepX = w / (safe.size - 1).coerceAtLeast(1)
+        val midY = h / 2f
 
-        val pts = safe.mapIndexed { i, db ->
-            val norm = (db.coerceIn(-10, 10) + 10f) / 20f
+        drawLine(
+            color = colors.hairline,
+            start = Offset(0f, midY),
+            end = Offset(w, midY),
+            strokeWidth = 1.dp.toPx()
+        )
+
+        val stepX = w / (animatedBands.size - 1).coerceAtLeast(1)
+        val pts = animatedBands.mapIndexed { i, db ->
+            val norm = (db + 10f) / 20f
             Offset(i * stepX, padY + (1f - norm) * usableH)
         }
 
@@ -244,7 +301,7 @@ fun MiniEqSparkline(
         drawPath(
             path = fill,
             brush = Brush.verticalGradient(
-                colors = listOf(colors.accent.copy(alpha = 0.24f), Color.Transparent),
+                colors = listOf(colors.accent.copy(alpha = 0.22f), Color.Transparent),
                 startY = padY,
                 endY = h
             )
@@ -252,14 +309,11 @@ fun MiniEqSparkline(
         drawPath(
             path = curve,
             color = colors.accent,
-            style = Stroke(width = 2.dp.toPx(), cap = StrokeCap.Round)
+            style = Stroke(width = 2.2.dp.toPx(), cap = StrokeCap.Round)
         )
     }
 }
 
-/**
- * Geometric Left/Right earbud icon adapting to stemmed in-ear buds vs curved open-ear hook buds.
- */
 @Composable
 fun EarbudSideIcon(
     isLeft: Boolean,
@@ -275,7 +329,6 @@ fun EarbudSideIcon(
         if (isOpenEar) {
             val barX = if (isLeft) w * 0.28f else w * 0.72f
             val padX = if (isLeft) w * 0.68f else w * 0.32f
-
             drawLine(
                 color = tint,
                 start = Offset(barX, h * 0.26f),
@@ -302,7 +355,6 @@ fun EarbudSideIcon(
             val headCenterX = if (isLeft) w * 0.44f else w * 0.56f
             val tipCenterX = if (isLeft) w * 0.24f else w * 0.76f
             val stemX = if (isLeft) w * 0.55f else w * 0.45f
-
             drawCircle(
                 color = tint,
                 radius = w * 0.22f,
@@ -355,34 +407,5 @@ fun ChargingCaseIcon(
             radius = w * 0.06f,
             center = Offset(w * 0.5f, h * 0.62f)
         )
-    }
-}
-
-@Composable
-fun BatteryLevelBar(
-    percent: Int,
-    modifier: Modifier = Modifier
-) {
-    val colors = AppTheme.colors
-    val fill = (percent.coerceIn(0, 100)) / 100f
-    val barColor = when {
-        percent <= 15 -> colors.danger
-        percent <= 35 -> colors.warning
-        else -> colors.accent
-    }
-    Canvas(modifier = modifier) {
-        val radius = CornerRadius(size.height / 2f, size.height / 2f)
-        drawRoundRect(
-            color = colors.surfaceSubtle,
-            size = size,
-            cornerRadius = radius
-        )
-        if (fill > 0f) {
-            drawRoundRect(
-                color = barColor,
-                size = Size(size.width * fill, size.height),
-                cornerRadius = radius
-            )
-        }
     }
 }

@@ -1,9 +1,14 @@
 package com.opensound.oraimo.ui.screens
 
-import androidx.compose.foundation.BorderStroke
+import androidx.compose.animation.animateColorAsState
+import androidx.compose.animation.core.Spring
+import androidx.compose.animation.core.animateDpAsState
+import androidx.compose.animation.core.spring
+import androidx.compose.animation.core.tween
 import androidx.compose.foundation.Canvas
 import androidx.compose.foundation.background
 import androidx.compose.foundation.clickable
+import androidx.compose.foundation.interaction.MutableInteractionSource
 import androidx.compose.foundation.layout.*
 import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.shape.RoundedCornerShape
@@ -20,6 +25,8 @@ import androidx.compose.ui.draw.clip
 import androidx.compose.ui.geometry.Offset
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.drawscope.Stroke
+import androidx.compose.ui.hapticfeedback.HapticFeedbackType
+import androidx.compose.ui.platform.LocalHapticFeedback
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.dp
 import com.opensound.oraimo.protocol.*
@@ -35,6 +42,7 @@ fun TouchControlsScreen(
     onApplyQuickPreset: (EarSide, String) -> Unit
 ) {
     val colors = AppTheme.colors
+    val haptics = LocalHapticFeedback.current
     var selectedSide by remember { mutableStateOf(EarSide.LEFT) }
     var editingAction by remember { mutableStateOf<TapAction?>(null) }
 
@@ -93,119 +101,156 @@ fun TouchControlsScreen(
                 .fillMaxSize()
                 .padding(padding)
                 .verticalScroll(rememberScrollState())
-                .padding(horizontal = 18.dp, vertical = 8.dp),
-            verticalArrangement = Arrangement.spacedBy(16.dp)
+                .padding(bottom = 24.dp)
         ) {
-            Surface(
-                shape = RoundedCornerShape(18.dp),
-                color = colors.surface,
-                border = BorderStroke(1.dp, colors.border),
-                modifier = Modifier.fillMaxWidth()
+            // Spring-animated Left / Right sliding capsule
+            BoxWithConstraints(
+                modifier = Modifier
+                    .fillMaxWidth()
+                    .padding(horizontal = 24.dp, vertical = 10.dp)
+                    .height(48.dp)
+                    .clip(RoundedCornerShape(999.dp))
+                    .background(colors.pill)
+                    .padding(4.dp)
             ) {
-                Row(
+                val halfWidth = maxWidth / 2
+                val thumbOffset by animateDpAsState(
+                    targetValue = if (selectedSide == EarSide.LEFT) 0.dp else halfWidth,
+                    animationSpec = spring(
+                        dampingRatio = Spring.DampingRatioNoBouncy,
+                        stiffness = Spring.StiffnessMediumLow
+                    ),
+                    label = "side_thumb"
+                )
+                Box(
                     modifier = Modifier
-                        .fillMaxWidth()
-                        .padding(5.dp),
-                    horizontalArrangement = Arrangement.spacedBy(5.dp)
-                ) {
+                        .offset(x = thumbOffset)
+                        .width(halfWidth)
+                        .fillMaxHeight()
+                        .clip(RoundedCornerShape(999.dp))
+                        .background(colors.accent)
+                )
+                Row(modifier = Modifier.fillMaxSize()) {
                     listOf(EarSide.LEFT, EarSide.RIGHT).forEach { side ->
                         val active = selectedSide == side
+                        val fg by animateColorAsState(
+                            targetValue = if (active) colors.onAccent else colors.inkSecondary,
+                            animationSpec = tween(150),
+                            label = "side_fg"
+                        )
                         Row(
                             modifier = Modifier
                                 .weight(1f)
-                                .height(46.dp)
-                                .clip(RoundedCornerShape(13.dp))
-                                .background(if (active) colors.accent else Color.Transparent)
-                                .clickable { selectedSide = side },
+                                .fillMaxHeight()
+                                .clickable(
+                                    interactionSource = remember { MutableInteractionSource() },
+                                    indication = null
+                                ) {
+                                    haptics.performHapticFeedback(HapticFeedbackType.TextHandleMove)
+                                    selectedSide = side
+                                },
                             horizontalArrangement = Arrangement.Center,
                             verticalAlignment = Alignment.CenterVertically
                         ) {
                             EarbudSideIcon(
                                 isLeft = side == EarSide.LEFT,
-                                tint = if (active) colors.onAccent else colors.inkSecondary,
+                                tint = fg,
                                 isOpenEar = state.profile.formFactor == DeviceFormFactor.OPEN_EAR,
-                                modifier = Modifier.size(19.dp)
+                                modifier = Modifier.size(18.dp)
                             )
                             Spacer(modifier = Modifier.width(8.dp))
                             Text(
                                 text = side.label,
                                 style = MaterialTheme.typography.labelLarge,
-                                color = if (active) colors.onAccent else colors.inkSecondary
+                                fontWeight = if (active) FontWeight.SemiBold else FontWeight.Medium,
+                                color = fg
                             )
                         }
                     }
                 }
             }
 
-            Surface(
-                shape = RoundedCornerShape(22.dp),
-                color = colors.surface,
-                border = BorderStroke(1.dp, colors.border),
-                modifier = Modifier.fillMaxWidth()
-            ) {
-                Column(modifier = Modifier.fillMaxWidth()) {
-                    availableActions.forEachIndexed { idx, action ->
-                        val currentFn = state.keyGestures
-                            .firstOrNull { it.side == selectedSide && it.action == action }
-                            ?.function ?: KeyFunction.NONE
-                        val assigned = currentFn != KeyFunction.NONE
+            Spacer(modifier = Modifier.height(8.dp))
 
-                        Row(
-                            modifier = Modifier
-                                .fillMaxWidth()
-                                .clickable { editingAction = action }
-                                .padding(horizontal = 16.dp, vertical = 15.dp),
-                            verticalAlignment = Alignment.CenterVertically
-                        ) {
-                            TapPatternBadge(action = action, active = assigned)
-                            Spacer(modifier = Modifier.width(14.dp))
-                            Text(
-                                text = action.label,
-                                style = MaterialTheme.typography.titleMedium,
-                                color = colors.inkPrimary,
-                                modifier = Modifier.weight(1f)
-                            )
-                            Text(
-                                text = currentFn.label,
-                                style = MaterialTheme.typography.bodyMedium,
-                                color = if (assigned) colors.accent else colors.inkMuted
-                            )
-                            Spacer(modifier = Modifier.width(6.dp))
-                            Icon(
-                                imageVector = Icons.Rounded.ChevronRight,
-                                contentDescription = null,
-                                tint = colors.inkMuted
-                            )
-                        }
+            // Clean hairline gesture rows
+            availableActions.forEachIndexed { idx, action ->
+                val currentFn = state.keyGestures
+                    .firstOrNull { it.side == selectedSide && it.action == action }
+                    ?.function ?: KeyFunction.NONE
+                val assigned = currentFn != KeyFunction.NONE
 
-                        if (idx < availableActions.lastIndex) {
-                            HorizontalDivider(
-                                color = colors.divider,
-                                modifier = Modifier.padding(start = 66.dp, end = 16.dp)
-                            )
-                        }
-                    }
+                Row(
+                    modifier = Modifier
+                        .fillMaxWidth()
+                        .clickable { editingAction = action }
+                        .padding(horizontal = 24.dp, vertical = 17.dp),
+                    verticalAlignment = Alignment.CenterVertically
+                ) {
+                    TapPatternIcon(action = action, active = assigned)
+                    Spacer(modifier = Modifier.width(16.dp))
+                    Text(
+                        text = action.label,
+                        style = MaterialTheme.typography.titleMedium,
+                        color = colors.inkPrimary,
+                        modifier = Modifier.weight(1f)
+                    )
+                    Text(
+                        text = currentFn.label,
+                        style = MaterialTheme.typography.bodyMedium,
+                        fontWeight = if (assigned) FontWeight.Medium else FontWeight.Normal,
+                        color = if (assigned) colors.accent else colors.inkMuted
+                    )
+                    Spacer(modifier = Modifier.width(6.dp))
+                    Icon(
+                        imageVector = Icons.Rounded.ChevronRight,
+                        contentDescription = null,
+                        tint = colors.inkMuted,
+                        modifier = Modifier.size(20.dp)
+                    )
+                }
+
+                if (idx < availableActions.lastIndex) {
+                    HorizontalDivider(
+                        thickness = 0.5.dp,
+                        color = colors.hairline,
+                        modifier = Modifier.padding(start = 62.dp, end = 24.dp)
+                    )
                 }
             }
+
+            Spacer(modifier = Modifier.height(24.dp))
+
+            Text(
+                text = "Quick presets",
+                style = MaterialTheme.typography.labelMedium,
+                color = colors.inkMuted,
+                modifier = Modifier.padding(horizontal = 24.dp, vertical = 8.dp)
+            )
 
             Row(
-                modifier = Modifier.fillMaxWidth(),
-                horizontalArrangement = Arrangement.spacedBy(8.dp)
+                modifier = Modifier
+                    .fillMaxWidth()
+                    .padding(horizontal = 24.dp),
+                horizontalArrangement = Arrangement.spacedBy(10.dp)
             ) {
                 listOf("music" to "Music", "volume" to "Volume", "off" to "Off").forEach { (key, label) ->
-                    Surface(
-                        shape = RoundedCornerShape(14.dp),
-                        color = colors.surface,
-                        border = BorderStroke(1.dp, colors.border),
+                    Box(
                         modifier = Modifier
                             .weight(1f)
-                            .height(44.dp)
-                            .clip(RoundedCornerShape(14.dp))
-                            .clickable { onApplyQuickPreset(selectedSide, key) }
+                            .height(42.dp)
+                            .clip(RoundedCornerShape(999.dp))
+                            .background(colors.pill)
+                            .clickable {
+                                haptics.performHapticFeedback(HapticFeedbackType.TextHandleMove)
+                                onApplyQuickPreset(selectedSide, key)
+                            },
+                        contentAlignment = Alignment.Center
                     ) {
-                        Box(contentAlignment = Alignment.Center) {
-                            Text(label, style = MaterialTheme.typography.labelLarge, color = colors.inkSecondary)
-                        }
+                        Text(
+                            text = label,
+                            style = MaterialTheme.typography.labelLarge,
+                            color = colors.inkPrimary
+                        )
                     }
                 }
             }
@@ -220,8 +265,8 @@ fun TouchControlsScreen(
 
         ModalBottomSheet(
             onDismissRequest = { editingAction = null },
-            containerColor = colors.surface,
-            dragHandle = { BottomSheetDefaults.DragHandle(color = colors.divider) }
+            containerColor = colors.deck,
+            dragHandle = { BottomSheetDefaults.DragHandle(color = colors.hairline) }
         ) {
             Column(
                 modifier = Modifier
@@ -243,6 +288,7 @@ fun TouchControlsScreen(
                             .clip(RoundedCornerShape(12.dp))
                             .background(if (selected) colors.accentSoft else Color.Transparent)
                             .clickable {
+                                haptics.performHapticFeedback(HapticFeedbackType.TextHandleMove)
                                 onUpdateGesture(selectedSide, actionToEdit, fn)
                                 editingAction = null
                             }
@@ -272,40 +318,32 @@ fun TouchControlsScreen(
 }
 
 @Composable
-private fun TapPatternBadge(action: TapAction, active: Boolean) {
+private fun TapPatternIcon(action: TapAction, active: Boolean) {
     val colors = AppTheme.colors
     val dotColor = if (active) colors.accent else colors.inkSecondary
-    Box(
-        modifier = Modifier
-            .size(36.dp)
-            .clip(RoundedCornerShape(11.dp))
-            .background(if (active) colors.accentSoft else colors.surfaceSubtle),
-        contentAlignment = Alignment.Center
-    ) {
-        Canvas(modifier = Modifier.size(20.dp)) {
-            val cy = size.height / 2f
-            when (action) {
-                TapAction.SINGLE_TAP -> {
-                    drawCircle(color = dotColor, radius = 3.2.dp.toPx(), center = Offset(size.width / 2f, cy))
-                }
-                TapAction.DOUBLE_TAP -> {
-                    drawCircle(color = dotColor, radius = 2.6.dp.toPx(), center = Offset(size.width * 0.30f, cy))
-                    drawCircle(color = dotColor, radius = 2.6.dp.toPx(), center = Offset(size.width * 0.70f, cy))
-                }
-                TapAction.TRIPLE_TAP -> {
-                    drawCircle(color = dotColor, radius = 2.1.dp.toPx(), center = Offset(size.width * 0.18f, cy))
-                    drawCircle(color = dotColor, radius = 2.1.dp.toPx(), center = Offset(size.width * 0.50f, cy))
-                    drawCircle(color = dotColor, radius = 2.1.dp.toPx(), center = Offset(size.width * 0.82f, cy))
-                }
-                TapAction.LONG_PRESS -> {
-                    drawCircle(
-                        color = dotColor,
-                        radius = 6.dp.toPx(),
-                        center = Offset(size.width / 2f, cy),
-                        style = Stroke(width = 1.8.dp.toPx())
-                    )
-                    drawCircle(color = dotColor, radius = 2.2.dp.toPx(), center = Offset(size.width / 2f, cy))
-                }
+    Canvas(modifier = Modifier.size(22.dp)) {
+        val cy = size.height / 2f
+        when (action) {
+            TapAction.SINGLE_TAP -> {
+                drawCircle(color = dotColor, radius = 3.2.dp.toPx(), center = Offset(size.width / 2f, cy))
+            }
+            TapAction.DOUBLE_TAP -> {
+                drawCircle(color = dotColor, radius = 2.6.dp.toPx(), center = Offset(size.width * 0.30f, cy))
+                drawCircle(color = dotColor, radius = 2.6.dp.toPx(), center = Offset(size.width * 0.70f, cy))
+            }
+            TapAction.TRIPLE_TAP -> {
+                drawCircle(color = dotColor, radius = 2.2.dp.toPx(), center = Offset(size.width * 0.16f, cy))
+                drawCircle(color = dotColor, radius = 2.2.dp.toPx(), center = Offset(size.width * 0.50f, cy))
+                drawCircle(color = dotColor, radius = 2.2.dp.toPx(), center = Offset(size.width * 0.84f, cy))
+            }
+            TapAction.LONG_PRESS -> {
+                drawCircle(
+                    color = dotColor,
+                    radius = 6.5.dp.toPx(),
+                    center = Offset(size.width / 2f, cy),
+                    style = Stroke(width = 1.8.dp.toPx())
+                )
+                drawCircle(color = dotColor, radius = 2.4.dp.toPx(), center = Offset(size.width / 2f, cy))
             }
         }
     }

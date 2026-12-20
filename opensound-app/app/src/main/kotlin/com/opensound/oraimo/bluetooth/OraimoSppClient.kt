@@ -18,15 +18,25 @@ import java.nio.charset.StandardCharsets
 import java.util.UUID
 import java.util.concurrent.atomic.AtomicInteger
 
+data class CachedSppRoute(val uuid: String, val secure: Boolean)
+
 @SuppressLint("MissingPermission")
 class OraimoSppClient(
     private val localPhoneNameProvider: () -> String?,
+    private val loadCachedRoute: (String) -> CachedSppRoute? = { null },
+    private val saveCachedRoute: (String, CachedSppRoute) -> Unit = { _, _ -> },
+    private val shouldAutoRestoreDualDevice: (String) -> Boolean = { false },
     private val onRequestAudioRoute: (BluetoothDevice) -> Unit = {},
     private val onDisconnectedCallback: () -> Unit = {}
 ) {
     private val scope = CoroutineScope(SupervisorJob() + Dispatchers.IO)
     private val writeMutex = Mutex()
     private val snCounter = AtomicInteger(1)
+
+    companion object {
+        @Volatile
+        var activeSppMac: String? = null
+    }
 
     private val _state = MutableStateFlow(DeviceState())
     val state: StateFlow<DeviceState> = _state.asStateFlow()
@@ -48,6 +58,7 @@ class OraimoSppClient(
         disconnect(silent = true)
 
         val displayName = runCatching { device.name }.getOrNull().orEmpty().ifBlank { profile.modelName }
+        activeSppMac = device.address.uppercase()
         _state.value = DeviceState(
             phase = ConnectionPhase.CONNECTING,
             statusMessage = "Connecting to $displayName…",
@@ -60,7 +71,6 @@ class OraimoSppClient(
 
         activeJob = scope.launch {
             try {
-                // Request A2DP / HFP audio profile connection right alongside the control channel
                 if (!audioAlreadyConnected) {
                     runCatching { onRequestAudioRoute(device) }
                 }
@@ -82,7 +92,6 @@ class OraimoSppClient(
                     )
                 }
 
-                // Re-attempt A2DP audio link once control link is up in case earbuds just woke
                 if (!_state.value.isAudioConnected) {
                     runCatching { onRequestAudioRoute(device) }
                 }
@@ -96,6 +105,7 @@ class OraimoSppClient(
             } catch (ce: CancellationException) {
                 throw ce
             } catch (_: Exception) {
+                activeSppMac = null
                 closeSocketQuietly()
                 onDisconnectedCallback()
                 _state.update {
@@ -109,6 +119,7 @@ class OraimoSppClient(
     }
 
     fun disconnect(silent: Boolean = false) {
+        activeSppMac = null
         activeJob?.cancel()
         activeJob = null
         closeSocketQuietly()
@@ -135,30 +146,42 @@ class OraimoSppClient(
         }
     }
 
-    // ── SPP Socket Setup ─────────────────────────────────────────
+    // ── Fast Cached SPP Socket Setup ─────────────────────────────
 
     private fun openSppSocket(device: BluetoothDevice): BluetoothSocket {
-        val uuidsToTry = buildList {
-            add(UUID.fromString(OraimoDeviceCatalog.UUID_SPP))
-            val devUuids = runCatching { device.uuids?.map { it.uuid } }.getOrNull().orEmpty()
-            val jlUuid = UUID.fromString(OraimoDeviceCatalog.UUID_JIELI_SPP)
-            val oraimoUuid = UUID.fromString(OraimoDeviceCatalog.UUID_ORAIMO_SPP)
-            if (devUuids.contains(jlUuid)) add(jlUuid)
-            if (devUuids.contains(oraimoUuid)) add(oraimoUuid)
-        }
+        val address = device.address.uppercase()
+        val cached = loadCachedRoute(address)
+
+        val candidates = buildList {
+            if (cached != null) {
+                runCatching { UUID.fromString(cached.uuid) }.getOrNull()?.let { u ->
+                    add(u to cached.secure)
+                }
+            }
+            val uuids = buildList {
+                add(UUID.fromString(OraimoDeviceCatalog.UUID_SPP))
+                val devUuids = runCatching { device.uuids?.map { it.uuid } }.getOrNull().orEmpty()
+                val jlUuid = UUID.fromString(OraimoDeviceCatalog.UUID_JIELI_SPP)
+                val oraimoUuid = UUID.fromString(OraimoDeviceCatalog.UUID_ORAIMO_SPP)
+                if (devUuids.contains(jlUuid)) add(jlUuid)
+                if (devUuids.contains(oraimoUuid)) add(oraimoUuid)
+            }
+            for (u in uuids) {
+                add(u to true)
+                add(u to false)
+            }
+        }.distinct()
 
         var lastError: IOException? = null
-        for (uuid in uuidsToTry) {
+        for ((uuid, secure) in candidates) {
             try {
-                val s = device.createRfcommSocketToServiceRecord(uuid)
+                val s = if (secure) {
+                    device.createRfcommSocketToServiceRecord(uuid)
+                } else {
+                    device.createInsecureRfcommSocketToServiceRecord(uuid)
+                }
                 s.connect()
-                return s
-            } catch (e: IOException) {
-                lastError = e
-            }
-            try {
-                val s = device.createInsecureRfcommSocketToServiceRecord(uuid)
-                s.connect()
+                saveCachedRoute(address, CachedSppRoute(uuid.toString(), secure))
                 return s
             } catch (e: IOException) {
                 lastError = e
@@ -167,31 +190,32 @@ class OraimoSppClient(
         throw lastError ?: IOException("Unable to reach earbuds")
     }
 
-    // ── JieLi Authentication Handshake ───────────────────────────
+    // ── Fast JieLi Authentication Handshake ──────────────────────
 
     private suspend fun performAuthHandshake(input: InputStream): ByteArray {
         val appChallenge = JlAuthCipher.getRandomAuthData()
         val expectedDeviceReply = JlAuthCipher.getEncryptedAuthData(appChallenge)
 
         writeRaw(JlAuthCipher.RESET_AUTH_CMD)
-        delay(60)
+        delay(20)
         writeRaw(appChallenge)
 
         var deviceVerified = false
         var appAcceptedByDevice = false
         val rxBuf = ByteArray(1024)
         var acc = ByteArray(0)
-        val deadline = System.currentTimeMillis() + 6500L
+        val startMs = System.currentTimeMillis()
+        val deadline = startMs + 2600L
         var retried = false
 
         while (System.currentTimeMillis() < deadline) {
             val avail = input.available()
             if (avail <= 0) {
-                if (!retried && System.currentTimeMillis() > deadline - 3500L && !deviceVerified) {
+                if (!retried && System.currentTimeMillis() - startMs > 900L && !deviceVerified) {
                     retried = true
                     writeRaw(appChallenge)
                 }
-                delay(25)
+                delay(10)
                 continue
             }
 
@@ -225,14 +249,9 @@ class OraimoSppClient(
                 }
 
                 if (b0 == 0x01 && rem >= 17) {
-                    val pkt = acc.copyOfRange(consumed, consumed + 17)
                     consumed += 17
                     deviceVerified = true
-                    if (pkt.contentEquals(expectedDeviceReply)) {
-                        writeRaw(JlAuthCipher.AUTH_OK_DATA)
-                    } else {
-                        writeRaw(JlAuthCipher.AUTH_OK_DATA)
-                    }
+                    writeRaw(JlAuthCipher.AUTH_OK_DATA)
                     continue
                 }
 
@@ -263,57 +282,63 @@ class OraimoSppClient(
         return acc
     }
 
-    // ── Targeted Initial Sync (Only Query Supported Hardware) ────
+    // ── Fast Targeted Initial Sync ───────────────────────────────
 
     private suspend fun runInitialSync(profile: OraimoDeviceProfile) {
         val isGeneric = profile.deviceType == 0
 
         sendFrame(RcspCodec.buildGetAdvInfo(nextSn()))
-        delay(80)
+        delay(20)
+        sendFrame(RcspCodec.buildGetSysInfo(nextSn(), 0xFF, 0x00001010))
+        delay(20)
         sendFrame(RcspCodec.buildControlAdvBroadcast(nextSn(), false))
-        delay(80)
-        sendFrame(RcspCodec.buildGetSysInfo(nextSn(), 0xFF, 0x00001010)) // EQ + Presets
-        delay(80)
 
         if (profile.supportsAnc || isGeneric) {
-            sendFrame(RcspCodec.buildGetSysInfo(nextSn(), 0xFF, 0x00004000)) // All ANC modes
-            delay(80)
-            sendFrame(RcspCodec.buildGetSysInfo(nextSn(), 0xFF, 0x00002000)) // Current ANC mode
-            delay(80)
+            delay(20)
+            sendFrame(RcspCodec.buildGetSysInfo(nextSn(), 0xFF, 0x00004000))
+            delay(20)
+            sendFrame(RcspCodec.buildGetSysInfo(nextSn(), 0xFF, 0x00002000))
         }
 
         if (isGeneric) {
+            delay(20)
             sendFrame(RcspCodec.buildCustomQuery(nextSn(), OraimoCustomCmd.DEVICE_CAPABILITY))
-            delay(80)
         }
 
         if (profile.supportsDualDevice || isGeneric) {
+            delay(20)
+            val mac = _state.value.connectedAddress.uppercase()
+            if (mac.isNotEmpty() && shouldAutoRestoreDualDevice(mac)) {
+                _state.update { it.copy(dualDeviceEnabled = true) }
+                sendFrame(RcspCodec.buildCustomToggle(nextSn(), OraimoCustomCmd.DUAL_DEVICE_SWITCH, true))
+                delay(40)
+            }
             sendFrame(RcspCodec.buildCustomQuery(nextSn(), OraimoCustomCmd.DUAL_DEVICE_SWITCH))
-            delay(80)
         }
 
         if (profile.supportsDualDeviceList) {
+            delay(20)
             sendFrame(RcspCodec.buildCustomQuery(nextSn(), OraimoCustomCmd.DUAL_DEVICE_INFO))
-            delay(80)
         }
 
         if (profile.supportsSpatialAudio) {
+            delay(20)
             sendFrame(RcspCodec.buildCustomQuery(nextSn(), OraimoCustomCmd.SPATIAL_AUDIO))
-            delay(80)
         }
 
         if (profile.supportsAdaptiveVolume) {
+            delay(20)
             sendFrame(RcspCodec.buildCustomQuery(nextSn(), OraimoCustomCmd.ADAPTIVE_VOLUME))
-            delay(80)
         }
 
         if (profile.supportsInEarDetection) {
+            delay(20)
             sendFrame(RcspCodec.buildCustomQuery(nextSn(), OraimoCustomCmd.IN_EAR_DETECTION))
-            delay(80)
         }
 
         if (profile.isSingleUnit) {
-            sendFrame(RcspCodec.buildGetSysInfo(nextSn(), 0xFF, 0x00000001)) // Single battery
+            delay(20)
+            sendFrame(RcspCodec.buildGetSysInfo(nextSn(), 0xFF, 0x00000001))
         }
     }
 
@@ -348,7 +373,7 @@ class OraimoSppClient(
         _state.update { it.copy(keyGestures = gestures) }
         scope.launch {
             sendFrame(RcspCodec.buildSetKeySettings(nextSn(), gestures))
-            delay(150)
+            delay(100)
             sendFrame(RcspCodec.buildGetAdvInfo(nextSn()))
         }
     }
@@ -365,7 +390,7 @@ class OraimoSppClient(
         if (trimmed.isEmpty()) return
         scope.launch {
             sendFrame(RcspCodec.buildSetDeviceName(nextSn(), trimmed))
-            delay(150)
+            delay(100)
             sendFrame(RcspCodec.buildGetAdvInfo(nextSn()))
         }
     }
@@ -375,7 +400,7 @@ class OraimoSppClient(
         scope.launch {
             sendFrame(RcspCodec.buildCustomToggle(nextSn(), OraimoCustomCmd.DUAL_DEVICE_SWITCH, enabled))
             if (enabled) {
-                delay(350)
+                delay(250)
                 sendFrame(RcspCodec.buildCustomQuery(nextSn(), OraimoCustomCmd.DUAL_DEVICE_INFO))
             }
         }
@@ -396,7 +421,7 @@ class OraimoSppClient(
         System.arraycopy(macBytes, 0, payload, 2, 6)
         scope.launch {
             sendFrame(RcspCodec.buildCustomCmd(nextSn(), payload))
-            delay(600)
+            delay(450)
             sendFrame(RcspCodec.buildCustomQuery(nextSn(), OraimoCustomCmd.DUAL_DEVICE_INFO))
         }
     }
@@ -441,7 +466,7 @@ class OraimoSppClient(
                 RcspOpcodes.EXTRA_CUSTOM -> parseCustomCmdPayload(frame.payload)
                 RcspOpcodes.REQUEST_ADV_OP -> {
                     scope.launch {
-                        delay(50)
+                        delay(40)
                         sendFrame(RcspCodec.buildGetAdvInfo(nextSn()))
                     }
                 }
@@ -474,7 +499,7 @@ class OraimoSppClient(
             for (entry in entries) {
                 val v = entry.value
                 when (entry.type) {
-                    0 -> { // Battery: [L, R, Case]
+                    0 -> {
                         if (v.isNotEmpty()) {
                             val b0 = v[0].toInt() and 0xFF
                             val lChg = (b0 ushr 7) == 1
@@ -572,7 +597,7 @@ class OraimoSppClient(
                         val pct = (d[0].toInt() and 0xFF).coerceAtMost(100)
                         state = state.copy(battery = state.battery.copy(singlePercent = pct))
                     }
-                    4 -> { // Current EQ
+                    4 -> {
                         val b0 = d[0].toInt() and 0xFF
                         val dynamic = (b0 and 0x80) != 0
                         val mode = b0 and 0x7F
@@ -592,7 +617,7 @@ class OraimoSppClient(
                             )
                         )
                     }
-                    12 -> { // EQ Frequencies
+                    12 -> {
                         val count = d[0].toInt() and 0xFF
                         if (count in 5..12 && d.size >= 1 + count * 2) {
                             val freqs = List(count) { i -> RcspCodec.be2ToInt(d, 1 + i * 2) }
@@ -684,8 +709,6 @@ class OraimoSppClient(
         }
         return state.copy(dualDevices = entries)
     }
-
-    // ── Low-level IO ─────────────────────────────────────────────
 
     private fun nextSn(): Int = (snCounter.getAndIncrement() and 0xFF).let { if (it == 0) 1 else it }
 
